@@ -1,0 +1,18 @@
+{
+  "name": "gestion-commerciale",
+  "productName": "Gestion Commerciale",
+  "version": "1.0.0",
+  "description": "Logiciel de gestion commerciale",
+  "author": "Gestion Commerciale",
+  "main": "main.js",
+  "scripts": {"dist": "electron-builder --win nsis --x64"},
+  "devDependencies": {"electron": "45.4.1", "electron-builder": "26.18.0"},
+  "dependencies": {},
+  "build": {
+    "appId": "com.gestioncommerciale.app",
+    "productName": "Gestion Commerciale",
+    "files": ["main.js", "preload.js", "app/**/*"],
+    "win": {"target": "nsis", "icon": "build/icon.png", "signExecutable": false},
+    "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Gestion Commerciale", "artifactName": "Gestion-Commerciale-Setup-${version}.exe", "language": "1036", "installerLanguages": ["fr_FR"]}
+  }
+}

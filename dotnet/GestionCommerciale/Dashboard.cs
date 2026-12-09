@@ -145,7 +145,7 @@ public class DashboardForm : Form
 
 public class EtatsForm : Form
 {
-    readonly DateTimePicker du = new() { Format = DateTimePickerFormat.Short, Width = 110 }, au = new() { Format = DateTimePickerFormat.Short, Width = 110 };
+    readonly DateTimePicker du = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Width = 110 }, au = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Width = 110 };
     readonly TabControl tabs = new() { Dock = DockStyle.Fill };
     readonly Label synth = new() { Dock = DockStyle.Top, Height = 64, Font = new Font("Segoe UI", 10.5f), Padding = new Padding(14, 8, 8, 4), BackColor = Color.White };
     readonly Dictionary<string, DataGridView> grilles = new();

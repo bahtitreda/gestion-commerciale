@@ -73,7 +73,7 @@ public class MainForm : Form
 
         // barre d'outils principale
         var tb = new ToolStrip { ImageScalingSize = new Size(32, 32), GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 2, 6, 2), BackColor = Color.FromArgb(236, 240, 245), RenderMode = ToolStripRenderMode.System };
-        void Tb(string t, string ico, Action a, string tip) { tb.Items.Add(new ToolStripButton(t, Theme.Icone(ico, 32), (s, e) => a()) { TextImageRelation = TextImageRelation.ImageAboveText, ImageScaling = ToolStripItemImageScaling.None, ToolTipText = tip, AutoSize = false, Width = 82, Height = 58 }); }
+        void Tb(string t, string ico, Action a, string tip) { tb.Items.Add(new ToolStripButton(t, Theme.Icone(ico, 32), (s, e) => a()) { TextImageRelation = TextImageRelation.ImageAboveText, ImageScaling = ToolStripItemImageScaling.None, ToolTipText = tip, Padding = new Padding(8, 0, 8, 0) }); }
         Tb("Accueil", "accueil", () => Ouvrir("accueil", () => new DashboardForm(this)), "Tableau de bord (F11)");
         tb.Items.Add(new ToolStripSeparator());
         Tb("Clients", "clients", () => Liste(Listes.Tiers(this, true)), "Clients (F2)");
@@ -171,8 +171,8 @@ public class MainForm : Form
         f.MdiParent = this;
         f.FormClosed += (s, e) => fenetres.Remove(cle);
         fenetres[cle] = f;
-        f.WindowState = FormWindowState.Maximized;
         f.Show();
+        f.WindowState = FormWindowState.Maximized;
     }
 
     public void Liste(ListSpec s) => Ouvrir(s.Cle, () => new ListForm(s));

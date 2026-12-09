@@ -7,8 +7,8 @@ public class PieceForm : Form
     readonly bool comptoir;
     readonly List<Tiers> tiers;
     readonly ComboBox cTiers = new() { DropDownStyle = ComboBoxStyle.DropDown, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems, Width = 280 };
-    readonly DateTimePicker dDate = new() { Format = DateTimePickerFormat.Short, Width = 120 };
-    readonly DateTimePicker dEch = new() { Format = DateTimePickerFormat.Short, Width = 120 };
+    readonly DateTimePicker dDate = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Width = 120 };
+    readonly DateTimePicker dEch = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Width = 130 };
     readonly TextBox tRef = new() { Width = 160 };
     readonly ComboBox cEtat = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120 };
     readonly CheckBox chkStock = new() { Text = "Met à jour le stock", AutoSize = true };

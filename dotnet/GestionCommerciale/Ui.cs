@@ -216,7 +216,7 @@ public class FicheForm : Form
     public TextBox Texte(string key, string label, string val, bool large = false) => Add(key, label, new TextBox { Text = val ?? "" }, large);
     public TextBox Memo(string key, string label, string val) { var t = Add(key, label, new TextBox { Text = val ?? "", Multiline = true, Height = 54, ScrollBars = ScrollBars.Vertical }, true); return t; }
     public TextBox Nombre(string key, string label, decimal val) => Add(key, label, new TextBox { Text = val.ToString("0.##", new CultureInfo("fr-FR")), TextAlign = HorizontalAlignment.Right }, false);
-    public DateTimePicker Date(string key, string label, DateTime val) => Add(key, label, new DateTimePicker { Value = val, Format = DateTimePickerFormat.Short }, false);
+    public DateTimePicker Date(string key, string label, DateTime val) => Add(key, label, new DateTimePicker { Value = val, Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy" }, false);
     public ComboBox Liste(string key, string label, IEnumerable<string> items, string val, bool libre = false)
     {
         var c = new ComboBox { DropDownStyle = libre ? ComboBoxStyle.DropDown : ComboBoxStyle.DropDownList };

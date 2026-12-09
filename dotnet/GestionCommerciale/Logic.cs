@@ -246,12 +246,12 @@ public static class Gc
         foreach (var t in cl.Concat(fo)) Data.Save(t, false);
         var defs = new (string D, string F, string U, decimal PA, decimal PV, decimal T, decimal S)[]
         {
-            ("Café en grains 1 kg","Épicerie","kg",95,140,20,40), ("Thé vert 500 g","Épicerie","U",28,45,20,60), ("Sucre en morceaux 1 kg","Épicerie","U",9,13,20,120),
-            ("Gobelets carton x100","Emballage","U",22,38,20,80), ("Serviettes papier x500","Emballage","U",30,52,20,50), ("Machine à café pro","Équipement","U",8200,11900,20,3),
-            ("Moulin à café","Équipement","U",1450,2290,20,4), ("Lait UHT 1 L","Épicerie","U",6.5m,9,7,150), ("Bouteilles eau 1,5 L x6","Boissons","U",14,21,20,90), ("Maintenance machine (heure)","Service","h",0,350,20,0)
+            ("Café en grains 1 kg","Épicerie","kg",95,140,20,400), ("Thé vert 500 g","Épicerie","U",28,45,20,600), ("Sucre en morceaux 1 kg","Épicerie","U",9,13,20,1200),
+            ("Gobelets carton x100","Emballage","U",22,38,20,700), ("Serviettes papier x500","Emballage","U",30,52,20,500), ("Machine à café pro","Équipement","U",8200,11900,20,40),
+            ("Moulin à café","Équipement","U",1450,2290,20,16), ("Lait UHT 1 L","Épicerie","U",6.5m,9,7,1500), ("Bouteilles eau 1,5 L x6","Boissons","U",14,21,20,900), ("Maintenance machine (heure)","Service","h",0,350,20,0)
         };
         var n0 = Data.Articles.Count;
-        var ar = defs.Select((d, i) => new Article { Ref = "ART" + (n0 + i + 1).ToString("0000"), Designation = d.D, Famille = d.F, Unite = d.U, PrixAchat = d.PA, PrixVente = d.PV, Tva = d.T, StockInitial = d.S, StockMin = i == 5 ? 2 : Math.Round(d.S / 4), Nature = d.F == "Service" ? "Service" : "Produit", FournisseurId = fo[i % 3].Id }).ToList();
+        var ar = defs.Select((d, i) => new Article { Ref = "ART" + (n0 + i + 1).ToString("0000"), Designation = d.D, Famille = d.F, Unite = d.U, PrixAchat = d.PA, PrixVente = d.PV, Tva = d.T, StockInitial = d.S, StockMin = i == 5 ? 5 : Math.Round(d.S / 10), Nature = d.F == "Service" ? "Service" : "Produit", FournisseurId = fo[i % 3].Id }).ToList();
         foreach (var a in ar) Data.Save(a, false);
         var rnd = new Random(7);
         Ligne L(int i, decimal q) => new() { ArticleId = ar[i].Id, Designation = ar[i].Designation, Qte = q, PU = ar[i].PrixVente, Tva = ar[i].Tva };

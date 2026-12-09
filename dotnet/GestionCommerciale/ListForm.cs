@@ -97,7 +97,7 @@ public class ListForm : Form
         v.RowFilter = t == "" ? "" : $"_s LIKE '%{t}%'";
         var txt = $"{v.Count} élément{(v.Count > 1 ? "s" : "")}";
         if (spec.Somme != null && table.Columns.Contains(spec.Somme))
-            txt += $"    Total {spec.Somme} : {Gc.M(v.Cast<DataRowView>().Sum(r => r[spec.Somme] is decimal d ? d : 0))}";
+            txt += $"    {(spec.Somme.StartsWith("Total") ? "" : "Total ")}{spec.Somme} : {Gc.M(v.Cast<DataRowView>().Sum(r => r[spec.Somme] is decimal d ? d : 0))}";
         pied.Text = txt;
     }
 

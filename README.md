@@ -20,3 +20,17 @@ makensis installer.nsi     # produit dist/Gestion-Commerciale-Installation-<vers
 ```
 
 Sous Windows, `makensis` vient de NSIS (https://nsis.sourceforge.io).
+
+## Version Windows native (C# .NET) — `dotnet/`
+
+Depuis la version 2.0, le logiciel Windows est un vrai programme natif écrit en C# (.NET 10, WinForms) :
+
+- interface classique : barre de menus, barre d'outils, barre de navigation, fenêtres multiples (MDI), barre d'état, raccourcis clavier (F2 clients, F3 articles, F6 factures, F7 devis, F8 vente comptoir, F9 règlements, F10 caisse, F11 tableau de bord, F12 états) ;
+- base de données SQLite : `Documents\Gestion Commerciale\gestion.db`, avec une copie automatique chaque jour dans `sauvegardes\` ;
+- PDF des pièces et relevés de compte (PDFsharp / MigraDoc), exports CSV pour Excel ;
+- reprise automatique des données de la version 1.0 (`donnees.json`) et import des sauvegardes JSON de la version web.
+
+La compilation, l'auto-test (`GestionCommerciale.exe --selftest resultat.txt`) et la création de l'installateur se font sur GitHub Actions (`.github/workflows/windows.yml`). L'installateur est publié dans les *Releases* du dépôt ; les captures de l'auto-test sont sur la branche `captures`.
+
+Pour compiler sur un PC Windows : installez le SDK .NET 10, puis
+`dotnet publish dotnet/GestionCommerciale -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish`.

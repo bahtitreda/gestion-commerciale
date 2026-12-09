@@ -1,0 +1,154 @@
+namespace GestionCommerciale;
+
+public enum TypePiece { DV, BC, BL, FA, AV, CF, BR, FF, AF }
+
+public class TypeInfo
+{
+    public string Nom;
+    public string Pluriel;
+    public bool Vente;
+    public int Stock;          // effet sur le stock : -1 sortie, +1 entrée, 0 aucun
+    public bool Payable;       // facture
+    public bool Avoir;
+    public bool Feminin;
+    public TypePiece[] Suivants = Array.Empty<TypePiece>();
+}
+
+public static class Types
+{
+    public static readonly Dictionary<TypePiece, TypeInfo> Info = new()
+    {
+        [TypePiece.DV] = new TypeInfo { Nom = "Devis", Pluriel = "Devis", Vente = true, Suivants = new[] { TypePiece.BC, TypePiece.BL, TypePiece.FA } },
+        [TypePiece.BC] = new TypeInfo { Nom = "Commande client", Pluriel = "Commandes clients", Vente = true, Feminin = true, Suivants = new[] { TypePiece.BL, TypePiece.FA } },
+        [TypePiece.BL] = new TypeInfo { Nom = "Bon de livraison", Pluriel = "Bons de livraison", Vente = true, Stock = -1, Suivants = new[] { TypePiece.FA } },
+        [TypePiece.FA] = new TypeInfo { Nom = "Facture", Pluriel = "Factures", Vente = true, Stock = -1, Payable = true, Feminin = true, Suivants = new[] { TypePiece.AV } },
+        [TypePiece.AV] = new TypeInfo { Nom = "Avoir", Pluriel = "Avoirs", Vente = true, Stock = 1, Avoir = true },
+        [TypePiece.CF] = new TypeInfo { Nom = "Commande fournisseur", Pluriel = "Commandes fournisseurs", Feminin = true, Suivants = new[] { TypePiece.BR, TypePiece.FF } },
+        [TypePiece.BR] = new TypeInfo { Nom = "Bon de réception", Pluriel = "Bons de réception", Stock = 1, Suivants = new[] { TypePiece.FF } },
+        [TypePiece.FF] = new TypeInfo { Nom = "Facture fournisseur", Pluriel = "Factures fournisseurs", Stock = 1, Payable = true, Feminin = true, Suivants = new[] { TypePiece.AF } },
+        [TypePiece.AF] = new TypeInfo { Nom = "Avoir fournisseur", Pluriel = "Avoirs fournisseurs", Stock = -1, Avoir = true },
+    };
+    public static TypeInfo I(this TypePiece t) => Info[t];
+    public static readonly TypePiece[] Ventes = { TypePiece.DV, TypePiece.BC, TypePiece.BL, TypePiece.FA, TypePiece.AV };
+    public static readonly TypePiece[] Achats = { TypePiece.CF, TypePiece.BR, TypePiece.FF, TypePiece.AF };
+    public static readonly string[] Modes = { "Espèces", "Chèque", "Virement", "Carte bancaire", "Effet / traite", "Prélèvement" };
+    public static readonly string[] EtatsDevis = { "Brouillon", "Envoyé", "Accepté", "Refusé" };
+}
+
+public class Societe
+{
+    public string Nom { get; set; } = "Mon entreprise";
+    public string Adresse { get; set; } = "";
+    public string Ville { get; set; } = "";
+    public string Tel { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string ICE { get; set; } = "";
+    public string RC { get; set; } = "";
+    public string IdFiscal { get; set; } = "";
+    public string Patente { get; set; } = "";
+    public string CNSS { get; set; } = "";
+    public string RIB { get; set; } = "";
+    public string Devise { get; set; } = "MAD";
+    public string TauxTva { get; set; } = "0;7;10;14;20";
+    public decimal TvaDefaut { get; set; } = 20;
+    public int Delai { get; set; } = 30;
+    public decimal FondCaisse { get; set; }
+    public string PiedPage { get; set; } = "Merci de votre confiance.";
+}
+
+public class Tiers
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public bool Client { get; set; } = true;
+    public string Code { get; set; } = "";
+    public string Nom { get; set; } = "";
+    public string Contact { get; set; } = "";
+    public string Tel { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Adresse { get; set; } = "";
+    public string Ville { get; set; } = "";
+    public string ICE { get; set; } = "";
+    public string IdFiscal { get; set; } = "";
+    public int Delai { get; set; } = 30;
+    public decimal Plafond { get; set; }
+    public decimal Remise { get; set; }
+    public string Notes { get; set; } = "";
+}
+
+public class Article
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Ref { get; set; } = "";
+    public string Designation { get; set; } = "";
+    public string Nature { get; set; } = "Produit";
+    public string Famille { get; set; } = "";
+    public string Unite { get; set; } = "U";
+    public string CodeBarre { get; set; } = "";
+    public decimal PrixAchat { get; set; }
+    public decimal PrixVente { get; set; }
+    public decimal Tva { get; set; } = 20;
+    public decimal StockInitial { get; set; }
+    public decimal StockMin { get; set; }
+    public string FournisseurId { get; set; } = "";
+    public bool EstService => Nature == "Service";
+}
+
+public class Ligne
+{
+    public string PieceId { get; set; } = "";
+    public int Ordre { get; set; }
+    public string ArticleId { get; set; } = "";
+    public string Designation { get; set; } = "";
+    public decimal Qte { get; set; } = 1;
+    public decimal PU { get; set; }
+    public decimal Remise { get; set; }
+    public decimal Tva { get; set; }
+    public decimal HT => Math.Round(Qte * PU * (1 - Remise / 100m), 2);
+    public Ligne Clone() => (Ligne)MemberwiseClone();
+}
+
+public class Piece
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public TypePiece Type { get; set; }
+    public string Numero { get; set; } = "";
+    public DateTime Date { get; set; } = DateTime.Today;
+    public DateTime? Echeance { get; set; }
+    public string TiersId { get; set; } = "";
+    public string Reference { get; set; } = "";
+    public string Notes { get; set; } = "";
+    public string Etat { get; set; } = "Brouillon";
+    public bool MvtStock { get; set; }
+    public string OrigineId { get; set; } = "";
+    public List<Ligne> Lignes = new();
+    public TypeInfo Info => Types.Info[Type];
+}
+
+public class Reglement
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public DateTime Date { get; set; } = DateTime.Today;
+    public bool Vente { get; set; } = true;
+    public string TiersId { get; set; } = "";
+    public string PieceId { get; set; } = "";
+    public decimal Montant { get; set; }
+    public string Mode { get; set; } = "Espèces";
+    public string Reference { get; set; } = "";
+}
+
+public class MvtStock
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string ArticleId { get; set; } = "";
+    public DateTime Date { get; set; } = DateTime.Today;
+    public decimal Qte { get; set; }
+    public string Motif { get; set; } = "";
+}
+
+public class OpCaisse
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public DateTime Date { get; set; } = DateTime.Today;
+    public decimal Montant { get; set; }
+    public string Libelle { get; set; } = "";
+}

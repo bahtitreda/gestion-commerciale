@@ -1,0 +1,53 @@
+name: Windows (C# .NET)
+
+on:
+  push:
+    branches: [main]
+    paths: ["dotnet/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Compiler et publier (exe autonome)
+        run: dotnet publish dotnet/GestionCommerciale/GestionCommerciale.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+
+      - name: Auto-test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $p = Start-Process -FilePath publish\GestionCommerciale.exe -ArgumentList '--selftest', "$pwd\out\selftest.txt" -Wait -PassThru
+          Get-Content out\selftest.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Installateur (NSIS)
+        shell: pwsh
+        run: |
+          $mk = Get-Command makensis -ErrorAction SilentlyContinue
+          if (-not $mk) { choco install nsis -y --no-progress | Out-Null; $env:PATH += ";C:\Program Files (x86)\NSIS" }
+          $v = ([xml](Get-Content dotnet/GestionCommerciale/GestionCommerciale.csproj)).Project.PropertyGroup.Version | Select-Object -First 1
+          Push-Location dotnet/installer
+          makensis /V2 "/DVERSION=$v" installer.nsi
+          Pop-Location
+          Get-ChildItem out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gestion-commerciale-windows
+          path: |
+            out/*.exe
+            out/*.txt
+            out/*.png
+            out/*.pdf
+          retention-days: 30

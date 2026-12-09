@@ -43,6 +43,7 @@ public class ListForm : Form
         recherche.TextChanged += (o, e) => Filtrer();
         recherche.KeyDown += (o, e) => { if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Enter) { g.Focus(); e.SuppressKeyPress = true; } };
         Theme.Grid(g);
+        g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         g.CellDoubleClick += (o, e) => { if (e.RowIndex >= 0 && s.Ouvrir != null) Act(s.Ouvrir); };
         g.DataBindingComplete += (o, e) => Styler();
         var ss = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(236, 240, 245) };
@@ -107,11 +108,11 @@ public class ListForm : Form
             c.SortMode = DataGridViewColumnSortMode.Automatic;
             if (c.Name == "Id" || c.Name == "_s") { c.Visible = false; continue; }
             var t = table.Columns[c.Name].DataType;
-            if (t == typeof(decimal)) { c.DefaultCellStyle.Format = "N2"; c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight; c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight; c.Width = 120; }
-            else if (t == typeof(double)) { c.DefaultCellStyle.Format = "0.###"; c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight; c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight; c.Width = 90; }
-            else if (t == typeof(DateTime)) { c.DefaultCellStyle.Format = "dd/MM/yyyy"; c.Width = 95; }
-            else c.Width = 140;
-            if (c.Name == spec.Fill) c.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            if (t == typeof(decimal)) { c.DefaultCellStyle.Format = "N2"; c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight; c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight; c.FillWeight = 90; }
+            else if (t == typeof(double)) { c.DefaultCellStyle.Format = "0.###"; c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight; c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight; c.FillWeight = 70; }
+            else if (t == typeof(DateTime)) { c.DefaultCellStyle.Format = "dd/MM/yyyy"; c.FillWeight = 75; }
+            else c.FillWeight = 100;
+            if (c.Name == spec.Fill) c.FillWeight = 220;
         }
         if (spec.Couleur != null)
             foreach (DataGridViewRow r in g.Rows)

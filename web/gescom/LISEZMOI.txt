@@ -1,0 +1,24 @@
+GESTION COMMERCIALE - VERSION WEB (PHP + MySQL)
+
+Installation sur votre hébergement
+1. Dans le panneau de votre hébergeur, créez une base de données MySQL et son utilisateur.
+   Notez : le nom de la base, l'utilisateur, le mot de passe (le serveur est presque toujours « localhost »).
+2. Envoyez le dossier « gescom » à la racine de votre site (public_html/gescom), avec le gestionnaire
+   de fichiers ou un logiciel FTP. Gardez le fichier .htaccess (fichier caché).
+3. Ouvrez https://votre-site/gescom/install.php, recopiez les informations de la base et choisissez
+   l'identifiant et le mot de passe de l'administrateur.
+4. Supprimez ensuite le fichier install.php de l'hébergement.
+5. Ouvrez https://votre-site/gescom/ et connectez-vous.
+
+Utilisation
+- Paramètres > Compte et utilisateurs : ajouter des utilisateurs, changer de mot de passe, se déconnecter.
+- Paramètres > Sauvegarde : télécharger régulièrement une sauvegarde JSON (elle s'importe aussi dans
+  la version Windows : Fichier > Importer une sauvegarde de la version web).
+- Plusieurs postes peuvent travailler en même temps : les écrans se mettent à jour toutes les 20 secondes,
+  et deux pièces ne peuvent pas recevoir le même numéro.
+
+Mise à jour
+- Remplacez les fichiers index.html, api.php, db.php, lib/ et fonts/ . Ne touchez pas à config.php
+  (il contient l'accès à votre base) ; vos données restent dans MySQL.
+
+Prérequis : PHP 8.1 ou plus récent avec PDO MySQL (standard chez la plupart des hébergeurs), HTTPS conseillé.

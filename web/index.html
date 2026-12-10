@@ -72,6 +72,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:light-dark(#ffd6cc,#2e231f)
 .tots .big{font-weight:800;font-size:20px;border-bottom:2px solid var(--ink)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:90;font-size:15px}
 .note{font-size:14px;color:var(--mut)}
+#login{position:fixed;inset:0;background:var(--bg,#eef1f5);display:flex;align-items:center;justify-content:center;z-index:99}.lg{background:var(--pan,#fff);padding:28px 30px;border-radius:10px;box-shadow:0 4px 24px #0002;width:min(380px,92vw);display:flex;flex-direction:column;gap:12px}.lg h2{margin:0}.lg label{display:flex;flex-direction:column;gap:4px}.lgerr{background:#fde8ea;color:#9b1c2c;padding:8px 10px;border-radius:6px;margin:0}
 .banner{background:var(--cl);color:#fff;padding:8px 14px;border-radius:6px;font-size:14px;margin-bottom:12px}
 .paper{background:#fff;color:#111;padding:32px;border-radius:4px;font-size:14px}
 .paper table th{color:#555;border-color:#111}.paper td{border-color:#ddd}
@@ -147,19 +148,47 @@ const DEF={id:'main',name:'Mon entreprise',addr:'',city:'',tel:'',email:'',ice:'
 const S={cfg:{...DEF,cnt:{}},clients:[],fournisseurs:[],articles:[],docs:[],regs:[],mvts:[],caisse:[]};
 let mode='local',db=null,base='';
 const clean=o=>JSON.parse(JSON.stringify(o));
-const NAT=window.gcNative||null;let svT=null;
+const NAT=window.gcNative||null,SRV=!!window.GC_SERVER;let svT=null,rev=0,me=null;
 function saveLocal(){if(mode==='file'){clearTimeout(svT);svT=setTimeout(()=>NAT.save(JSON.stringify(S)).catch(()=>toast('Échec d’enregistrement sur le disque')),250);return}if(mode!=='local')return;try{localStorage.setItem('gc_data',JSON.stringify(S))}catch(e){}}
 window.addEventListener('beforeunload',()=>{if(mode==='file'&&svT){clearTimeout(svT);NAT.saveSync(JSON.stringify(S))}});
 function loadLocal(){try{const d=JSON.parse((NAT?NAT.load():localStorage.getItem('gc_data'))||'null');if(d)for(const k of K)if(d[k])S[k]=k==='cfg'?{...DEF,...d[k]}:d[k]}catch(e){}}
+/* ---------- serveur PHP / MySQL (dossier gescom) ---------- */
+async function api(a,b){
+ const r=await fetch('api.php?a='+a,{method:b?'POST':'GET',headers:b?{'Content-Type':'application/json','X-GC':'1'}:{},body:b?JSON.stringify(b):undefined,credentials:'same-origin',cache:'no-store'});
+ const j=await r.json().catch(()=>({}));
+ if(r.status===401&&a!=='login'){showLogin();throw 'Session expirée : reconnectez-vous'}
+ if(r.status===503&&j.err==='install'){location.href='install.php';throw 'install'}
+ if(!r.ok)throw (j.err||('Erreur serveur '+r.status));
+ return j;
+}
+async function srvLoad(){
+ const j=await api('load');rev=j.rev;me={login:j.login,admin:j.admin};
+ for(const k of K){const a=j.data[k]||[];if(k==='cfg'){const c=a.find(x=>x.id==='main');S.cfg=c?{...DEF,...c}:{...DEF,cnt:{}}}else S[k]=a}
+}
+function showLogin(err){
+ let o=document.getElementById('login');
+ if(!o){o=document.createElement('div');o.id='login';document.body.append(o)}
+ o.innerHTML='<form class="lg"><h2>Gestion commerciale</h2><p class="sub">Connectez-vous pour accéder à vos données.</p>'+(err?'<p class="lgerr">'+esc(err)+'</p>':'')+'<label>Identifiant<input name="l" autocomplete="username" required></label><label>Mot de passe<input name="p" type="password" autocomplete="current-password" required></label><button class="btn pri">Se connecter</button></form>';
+ const f=o.querySelector('form');f.l.focus();
+ f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;
+  try{await api('login',{login:f.l.value,pass:f.p.value});o.remove();await srvLoad();route()}
+  catch(x){showLogin(String(x))}};
+}
+async function srvPoll(){
+ if(!SRV||!me||document.getElementById('login'))return;
+ try{const j=await api('rev');if(j.rev!==rev&&!$('#ovs').children.length&&!document.querySelector('.editor')){await srvLoad();route()}}catch(e){}
+}
 function put(k,o){
  o=clean(o);
  if(k==='cfg'){S.cfg=o}else{const a=S[k],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o)}
+ if(mode==='srv')api('put',{k,o:k==='cfg'?{...o,id:'main'}:o}).then(j=>{rev=j.rev;if(j.no){const d=S.docs.find(x=>x.id===o.id);if(d){d.no=j.no;toast('Numéro déjà pris par un autre poste : la pièce devient '+j.no);route()}}}).catch(e=>toast('Échec d’enregistrement : '+e));
  if(mode==='db')db.collection(base+k).doc(o.id).set(o).catch(e=>toast('Échec d’enregistrement : '+(e&&e.message||e)));
  saveLocal();
 }
-function del(k,id){S[k]=S[k].filter(x=>x.id!==id);if(mode==='db')db.collection(base+k).doc(id).delete().catch(()=>toast('Échec de suppression'));saveLocal()}
+function del(k,id){S[k]=S[k].filter(x=>x.id!==id);if(mode==='srv')api('del',{k,id}).then(j=>rev=j.rev).catch(e=>toast('Échec de suppression : '+e));if(mode==='db')db.collection(base+k).doc(id).delete().catch(()=>toast('Échec de suppression'));saveLocal()}
 async function boot(){
  if(NAT){mode='file';loadLocal();route();return}
+ if(SRV){mode='srv';try{await srvLoad();route()}catch(e){if(e!=='install'&&!document.getElementById('login'))showLogin()}setInterval(srvPoll,20000);window.addEventListener('focus',srvPoll);return}
  let ok=false;
  try{
   if(window.claude&&claude.use){
@@ -225,7 +254,7 @@ const V={};let view='tableau',vstate={vt:'FA',at:'FF',q:'',from:'',to:''};
 function route(){
  const h=(location.hash||'#tableau').slice(1),nv=V[h]?h:'tableau';if(nv!==view)vstate.q='';view=nv;
  for(const a of document.querySelectorAll('nav.side a'))a.classList.toggle('on',a.getAttribute('href')==='#'+view);
- $('#brand').innerHTML=esc(S.cfg.name||'Gestion commerciale')+'<small>'+(mode==='db'?'Données enregistrées sur votre compte':mode==='file'?'Données sur cet ordinateur':'Données de ce navigateur uniquement')+'</small>';
+ $('#brand').innerHTML=esc(S.cfg.name||'Gestion commerciale')+'<small>'+(mode==='srv'?'Connecté : '+esc(me?me.login:''):mode==='db'?'Données enregistrées sur votre compte':mode==='file'?'Données sur cet ordinateur':'Données de ce navigateur uniquement')+'</small>';
  const ae=document.activeElement,aid=ae&&ae.id,pos=ae&&ae.selectionStart;
  $('#main').innerHTML=(mode==='local'?'<div class="banner">La base en ligne n’est pas disponible ici : vos données sont gardées dans ce navigateur seulement. Pensez à faire une sauvegarde dans Paramètres.</div>':'')+V[view]();
  if(aid){const e=document.getElementById(aid);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
@@ -344,6 +373,7 @@ const CF=[['name','Raison sociale'],['addr','Adresse'],['city','Ville'],['tel','
 V.parametres=()=>`<h1>Paramètres</h1><p class="sub">Ces informations apparaissent sur vos devis, bons et factures.</p>
  <form id="cfgf" class="card"><div class="grid">${CF.map(([k,l])=>`<label>${l}<input name="${k}" value="${esc(S.cfg[k])}"></label>`).join('')}</div><label style="margin-top:12px">Pied de page des documents<textarea name="foot" rows="2">${esc(S.cfg.foot)}</textarea></label><div class="bar"><button class="pri" type="submit">Enregistrer</button></div></form>
  <h2>Sauvegarde</h2><div class="card"><p>Téléchargez une copie complète de vos données, ou restaurez une sauvegarde précédente.</p><div class="bar"><button data-a="backup">Télécharger la sauvegarde (JSON)</button><label class="btn" style="display:inline-flex;align-items:center;color:var(--ink)">Restaurer une sauvegarde<input type="file" id="restore" accept=".json,application/json" style="display:none"></label><button data-a="copyBackup">Copier la sauvegarde</button></div></div>
+ ${mode==='srv'?`<h2>Compte et utilisateurs</h2><div class="card"><p>Connecté en tant que <b>${esc(me&&me.login)}</b>${me&&me.admin?' (administrateur)':''}.</p><div class="bar"><button data-a="pwd">Changer mon mot de passe</button>${me&&me.admin?'<button data-a="users">Gérer les utilisateurs</button>':''}<button data-a="logout">Se déconnecter</button></div></div>`:''}
  <h2>Zone sensible</h2><div class="card"><div class="bar"><button data-a="demo">Charger les données de démonstration</button><button class="dan" data-a="wipe">Effacer toutes les données</button></div><p class="note">Stockage : ${mode==='db'?'base de données de votre compte Claude, accessible depuis tous vos appareils.':mode==='file'?'fichier sur cet ordinateur, dans '+esc(NAT.dir())+' (une copie de sauvegarde est faite chaque jour dans le sous-dossier « sauvegardes »).':'ce navigateur uniquement.'}</p>${mode==='file'?'<div class="bar"><button data-a="openDir">Ouvrir le dossier des données</button></div>':''}</div>`;
 
 /* ---------- boîtes de dialogue ---------- */
@@ -443,7 +473,7 @@ function docHtml(d){const t=tot(d),c=S.cfg,p=party(d)||{};return`<div class="pap
  <p style="font-size:12px;color:#555;border-top:1px solid #ccc;padding-top:8px;margin-top:24px">${esc([c.foot,c.ice&&'ICE '+c.ice,c.rc&&'RC '+c.rc,c.ifi&&'IF '+c.ifi,c.pat&&'Patente '+c.pat,c.cnss&&'CNSS '+c.cnss,c.rib&&'RIB '+c.rib].filter(Boolean).join(' · '))}</p></div>`}
 const arrete=d=>{const f=['FA','FF','BC','CF'].includes(d.type);return'Arrêté'+(f?'e la présente ':' le présent ')+T[d.type].n.toLowerCase()};
 let libP=null;
-function loadLibs(){if(libP)return libP;const ld=s=>new Promise((r,j)=>{const e=document.createElement('script');e.src=s;e.onload=r;e.onerror=j;document.head.append(e)});const lb=NAT?'lib/':'https://cdnjs.cloudflare.com/ajax/libs/';libP=ld(lb+(NAT?'':'jspdf/2.5.1/')+'jspdf.umd.min.js').then(()=>ld(lb+(NAT?'':'jspdf-autotable/3.8.2/')+'jspdf.plugin.autotable.min.js'));libP.catch(()=>{libP=null});return libP}
+function loadLibs(){if(libP)return libP;const ld=s=>new Promise((r,j)=>{const e=document.createElement('script');e.src=s;e.onload=r;e.onerror=j;document.head.append(e)});const lb=NAT||SRV?'lib/':'https://cdnjs.cloudflare.com/ajax/libs/';libP=ld(lb+(NAT||SRV?'':'jspdf/2.5.1/')+'jspdf.umd.min.js').then(()=>ld(lb+(NAT||SRV?'':'jspdf-autotable/3.8.2/')+'jspdf.plugin.autotable.min.js'));libP.catch(()=>{libP=null});return libP}
 async function saveFile(name,data){if(NAT){try{if(data instanceof Blob)data=new Uint8Array(await data.arrayBuffer());const r=await NAT.saveFile(name,data);if(r==='saved')toast('Fichier enregistré : '+name)}catch(e){toast('Enregistrement impossible')}return}try{const dl=window.claude&&await claude.use('downloads');if(!dl){toast('Le téléchargement n’est pas disponible ici');return}await dl.save({filename:name,data});toast('Fichier prêt : '+name)}catch(e){if(e&&e.code==='declined')return;toast('Téléchargement impossible'+(e&&e.code?' ('+e.code+')':''))}}
 const pdfTxt=s=>String(s??'').replace(/[  ]/g,' ').replace(/[’]/g,"'").replace(/[−–]/g,'-');
 function pdfHead(pdf,title,lines){const c=S.cfg;pdf.setFont('helvetica','bold');pdf.setFontSize(16);pdf.text(pdfTxt(c.name),14,18);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text([c.addr,c.city,[c.tel,c.email].filter(Boolean).join('  ')].filter(Boolean).map(pdfTxt),14,24);
@@ -517,6 +547,13 @@ const A={
  csvRegs:()=>saveFile('reglements.csv',csv([['Date','Sens','Tiers','Pièce','Mode','Référence','Montant'],...S.regs.map(r=>[r.date,r.side==='v'?'Encaissement':'Décaissement',((r.side==='v'?S.clients:S.fournisseurs).find(x=>x.id===r.pid)||{}).name,(S.docs.find(x=>x.id===r.did)||{}).no||'',r.mode,r.ref,cn(r.amt)])])),
  csvCash:()=>saveFile('caisse.csv',csv([['Date','Libellé','Montant'],...cashLines().map(l=>[l.date,l.lab,cn(l.amt)])])),
  csvRep:d=>{const R=reportData();const M={byC:[['Client','Pièces','CA HT','CA TTC'],...R.byC.map(c=>[c.n,c.nb,cn(c.ht),cn(c.ttc)])],byA:[['Article','Quantité','CA HT','Marge'],...R.byA.map(a=>[a.n,r2(a.q),cn(a.ht),cn(a.ht-a.c)])],age:[['Client','Non échu','1-30 j','31-60 j','61-90 j','+90 j'],...R.age.map(a=>[a.n,...a.v.map(cn)])]};saveFile('rapport-'+d.r+'.csv',csv(M[d.r]))},
+ logout:async()=>{try{await api('logout',{})}catch(e){}me=null;for(const k of K)S[k]=k==='cfg'?{...DEF,cnt:{}}:[];showLogin()},
+ pwd:()=>{const o=openDlg(`<h2>Changer mon mot de passe</h2><form id="pwf"><div class="grid"><label>Nouveau mot de passe<input name="p" type="password" minlength="8" required autocomplete="new-password"></label><label>Confirmer<input name="p2" type="password" minlength="8" required autocomplete="new-password"></label></div><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="pri">Enregistrer</button></div></form>`,'sm');
+  o.querySelector('#pwf').onsubmit=async e=>{e.preventDefault();const f=e.target;if(f.p.value!==f.p2.value)return toast('Les deux mots de passe sont différents');try{const u=(await api('users').catch(()=>null));const id=u?u.users.find(x=>x.login===me.login).id:(await api('me')).id;await api('user',{id,pass:f.p.value});toast('Mot de passe modifié');closeDlg()}catch(x){toast(String(x))}}},
+ users:async()=>{let L;try{L=(await api('users')).users}catch(e){return toast(String(e))}
+  const o=openDlg(`<h2>Utilisateurs</h2>${tbl([['Identifiant'],['Rôle'],['']],L.map(u=>`<tr><td>${esc(u.login)}</td><td>${+u.admin?'Administrateur':'Utilisateur'}</td><td class="n">${u.login===me.login?'':`<button data-a="udel" data-id="${u.id}" class="dan">Supprimer</button>`}</td></tr>`))}<h2>Ajouter un utilisateur</h2><form id="uf"><div class="grid"><label>Identifiant<input name="login" required></label><label>Mot de passe (8 caractères min.)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><label>Rôle<select name="admin"><option value="">Utilisateur</option><option value="1">Administrateur</option></select></label></div><div class="bar"><span class="sp"></span><button type="button" data-a="close">Fermer</button><button class="pri">Ajouter</button></div></form>`);
+  o.querySelector('#uf').onsubmit=async e=>{e.preventDefault();const d=formObj(e.target);try{await api('user',{login:d.login,pass:d.pass,admin:!!d.admin});toast('Utilisateur ajouté');o.remove();A.users()}catch(x){toast(String(x))}}},
+ udel:d=>ask('Supprimer cet utilisateur ?','Supprimer',async()=>{try{await api('user',{id:+d.id,delete:1});$('#ovs').lastElementChild.remove();A.users()}catch(x){toast(String(x))}}),
  backup:()=>saveFile('sauvegarde-gestion-'+today()+'.json',JSON.stringify(S)),
  copyBackup:async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Sauvegarde copiée dans le presse-papiers')}catch(e){toast('Copie refusée par le navigateur')}},
  wipe:()=>ask('Effacer définitivement toutes les données ? Faites une sauvegarde avant.','Tout effacer',()=>{for(const k of K)if(k!=='cfg')for(const x of[...S[k]])del(k,x.id);put('cfg',{...DEF,cnt:{}});toast('Données effacées');route()})

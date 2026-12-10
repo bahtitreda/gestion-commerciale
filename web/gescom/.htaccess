@@ -1,0 +1,7 @@
+Options -Indexes
+<FilesMatch "^(config|db)\.php$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "\.(sqlite|db|bak|log)$">
+  Require all denied
+</FilesMatch>

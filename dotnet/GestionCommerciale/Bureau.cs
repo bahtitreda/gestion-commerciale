@@ -77,21 +77,29 @@ public class Tuile : Control
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
         var fond = survol ? ControlPaint.Light(BackColor, 0.12f) : BackColor;
         using (var br = new SolidBrush(fond)) g.FillRectangle(br, ClientRectangle);
-        using (var bas = new SolidBrush(Color.FromArgb(38, 0, 0, 0))) g.FillRectangle(bas, 0, Height - 26, Width, 26);
-        var large = Width > Height * 1.5;
-        int gs = large ? 56 : Math.Min(64, Height - 58);
-        img ??= Glyphe.Dessiner(glyphe, 96, Color.White);
+        int band = Math.Max(20, (int)(Height * 0.22f));
+        using (var bas = new SolidBrush(Color.FromArgb(38, 0, 0, 0))) g.FillRectangle(bas, 0, Height - band, Width, band);
+        var large = Text != "" && Width > Height * 1.5;
+        int haut = Height - band;
+        img ??= Glyphe.Dessiner(glyphe, 128, Color.White);
         if (large)
         {
-            g.DrawImage(img, new Rectangle(16, (Height - 26 - gs) / 2, gs, gs));
-            using var f = new Font("Segoe UI", 11.5f);
-            var r = new RectangleF(16 + gs + 14, 0, Width - gs - 40, Height - 26);
-            using var sf = new StringFormat { LineAlignment = StringAlignment.Center };
+            int gs = Math.Max(16, Math.Min(haut - 16, Width / 4));
+            int x0 = Math.Max(10, (int)(Height * 0.14f));
+            g.DrawImage(img, new Rectangle(x0, (haut - gs) / 2, gs, gs));
+            using var f = new Font("Segoe UI", Math.Clamp(Height * 0.165f, 12f, 28f), GraphicsUnit.Pixel);
+            var r = new RectangleF(x0 + gs + x0, 2, Width - gs - 3 * x0, haut - 4);
+            using var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisWord };
             g.DrawString(Text, f, Brushes.White, r, sf);
         }
-        else g.DrawImage(img, new Rectangle((Width - gs) / 2, (Height - 26 - gs) / 2, gs, gs));
-        using (var f2 = new Font("Segoe UI", 8.5f))
-            g.DrawString(legende, f2, Brushes.White, 7, Height - 21);
+        else
+        {
+            int gs = Math.Max(16, Math.Min(haut - 14, (int)(Height * 0.55f)));
+            g.DrawImage(img, new Rectangle((Width - gs) / 2, (haut - gs) / 2, gs, gs));
+        }
+        using (var f2 = new Font("Segoe UI", Math.Clamp(band * 0.55f, 11f, 18f), GraphicsUnit.Pixel))
+        using (var sf2 = new StringFormat(StringFormatFlags.NoWrap) { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
+            g.DrawString(legende, f2, Brushes.White, new RectangleF(band * 0.3f, Height - band, Width - band * 0.6f, band), sf2);
         if (Focused && ShowFocusCues) using (var pf = new Pen(Color.White, 2) { DashStyle = DashStyle.Dot }) g.DrawRectangle(pf, 2, 2, Width - 5, Height - 5);
     }
 }
@@ -100,92 +108,141 @@ public class Tuile : Control
 public class BureauForm : Form
 {
     readonly MainForm main;
-    readonly Label resume = new() { AutoSize = true, ForeColor = Color.FromArgb(70, 80, 95), Font = new Font("Segoe UI", 9.5f), Margin = new Padding(2, 0, 0, 14) };
+    readonly Label resume = new() { AutoSize = true, ForeColor = Color.FromArgb(70, 80, 95), Font = new Font("Segoe UI", 9.5f) };
     readonly Action onChange;
     public static readonly Color Bleu = Color.FromArgb(23, 145, 210), Violet = Color.FromArgb(135, 87, 175), Orange = Color.FromArgb(235, 100, 40), Vert = Color.FromArgb(70, 165, 70), VertFonce = Color.FromArgb(25, 130, 95), Brun = Color.FromArgb(160, 110, 60);
+
+    record Item(string Titre, string Leg, string Gl, Color C, Action A, Tuile Ctl);
+    readonly List<(string Titre, Label Lbl, List<List<Item>> Rangs)> rubriques = new();
+    readonly Panel page = new() { BackColor = Color.Transparent, Location = new Point(0, 0) };
+    readonly Label titre;
+    bool enCalcul;
 
     public BureauForm(MainForm m)
     {
         main = m;
         Text = "Accueil"; Font = Theme.Police; BackColor = Color.FromArgb(232, 234, 236); AutoScroll = true;
         Icon = Icon.FromHandle(Theme.Icone("accueil", 16).GetHicon());
-        var page = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(34, 18, 20, 20), BackColor = Color.Transparent, Location = new Point(0, 0) };
-        var titre = new Label { Text = Data.Societe.Nom, AutoSize = true, Font = new Font("Segoe UI Light", 20f), ForeColor = Color.FromArgb(40, 50, 65), Margin = new Padding(0, 0, 0, 2) };
+        titre = new Label { Text = Data.Societe.Nom, AutoSize = true, Font = new Font("Segoe UI Light", 20f), ForeColor = Color.FromArgb(40, 50, 65) };
         page.Controls.Add(titre); page.Controls.Add(resume);
-        var cols = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(1400, 0), BackColor = Color.Transparent, Margin = new Padding(0) };
-        page.Controls.Add(cols);
-        const int S = 110, G = 8, L = S * 2 + G;
-        Size Pt = new(S, S), Gd = new(L, S);
 
-        FlowLayoutPanel Rubrique(string t)
+        List<List<Item>> R(string t) { var l = new List<List<Item>>(); rubriques.Add((t, null, l)); return l; }
+        void G(List<List<Item>> r, string titreT, string leg, string gl, Color c, Action a) => r.Add(new List<Item> { new(titreT, leg, gl, c, a, null) });
+        void P(List<List<Item>> r, (string leg, string gl, Color c, Action a) x, (string leg, string gl, Color c, Action a) y) =>
+            r.Add(new List<Item> { new("", x.leg, x.gl, x.c, x.a, null), new("", y.leg, y.gl, y.c, y.a, null) });
+
+        var v = R("Ventes");
+        G(v, "Préparer un devis", "Devis", "devis", Violet, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.DV)));
+        G(v, "Préparer une facture", "Facture", "facture", Violet, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.FA)));
+        P(v, ("Commandes", "commande", VertFonce, () => main.Liste(Listes.Pieces(main, TypePiece.BC))), ("Bons de livraison", "camion", VertFonce, () => main.Liste(Listes.Pieces(main, TypePiece.BL))));
+        P(v, ("Avoirs", "avoir", Violet, () => main.Liste(Listes.Pieces(main, TypePiece.AV))), ("Vente comptoir", "caisse", VertFonce, main.VenteComptoir));
+        P(v, ("Acomptes", "facture", Violet, () => main.Liste(Listes.Pieces(main, TypePiece.AC))), ("Abonnements", "abonnement", Violet, () => main.Liste(Listes.Abonnements(main))));
+        P(v, ("Retours clients", "camion", VertFonce, () => main.Liste(Listes.Pieces(main, TypePiece.RT))), ("Commerciaux", "client", Bleu, () => main.Liste(Listes.Commerciaux(main))));
+
+        var a = R("Achats");
+        G(a, "Commander à un fournisseur", "Commandes fournisseurs", "commande", Brun, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.CF)));
+        P(a, ("Réceptions", "camion", Brun, () => main.Liste(Listes.Pieces(main, TypePiece.BR))), ("Factures fourn.", "facture", Brun, () => main.Liste(Listes.Pieces(main, TypePiece.FF))));
+        P(a, ("Demandes de prix", "devis", Brun, () => main.Liste(Listes.Pieces(main, TypePiece.DF))), ("Réappro.", "panier", Brun, () => Outils.Reappro(main)));
+        G(a, "Mes fournisseurs", "Fournisseurs", "fournisseur", Bleu, () => main.Liste(Listes.Tiers(main, false)));
+        G(a, "Mes clients", "Clients", "clients", Bleu, () => main.Liste(Listes.Tiers(main, true)));
+        P(a, ("Prospects", "prospect", Bleu, () => main.Liste(Listes.Tiers(main, true, true))), ("Échanges", "devis", Bleu, () => main.Liste(Listes.Echanges(main))));
+
+        var s = R("Articles / Stock");
+        G(s, "Consulter mes articles", "Articles", "boite", Orange, () => main.Liste(Listes.Articles(main)));
+        P(s, ("Nouvel article", "plus", Vert, () => Fiches.Article(main, null)), ("Achats", "panier", Vert, () => main.Liste(Listes.Pieces(main, TypePiece.FF))));
+        G(s, "Gérer mes stocks", "Stocks", "boites", Vert, () => main.Liste(Listes.Mouvements(main)));
+        P(s, ("Inventaire", "inventaire", Vert, () => Fiches.Mvt(main)), ("Mouvements", "mouvements", Vert, () => main.Liste(Listes.Mouvements(main))));
+
+        var rg = R("Règlements & Suivi");
+        P(rg, ("Règlements", "carte", Violet, () => main.Liste(Listes.Reglements(main))), ("Relances", "relance", Violet, () => main.Ouvrir("relances", () => new RelanceForm())));
+        P(rg, ("Statistiques", "graphe", Violet, () => main.Ouvrir("etats", () => new EtatsForm())), ("Tableau de bord", "tableau", Violet, () => main.Ouvrir("accueil", () => new DashboardForm(main))));
+        G(rg, "Caisse du magasin", "Caisse", "caisse", VertFonce, () => main.Liste(Listes.Caisse(main, main.VenteComptoir)));
+        G(rg, "Exporter vers la comptabilité", "Comptabilité", "compta", Brun, () => Outils.ExportCompta(main));
+        P(rg, ("XML (UBL)", "xml", Brun, () => Outils.ExportUblLot(main)), ("Intégrité", "bouclier", Brun, () => Outils.Integrite(main)));
+        G(rg, "Paramètres de la société", "Paramètres", "parametres", Bleu, () => Fiches.Societe(main));
+
+        // création des contrôles
+        for (int i = 0; i < rubriques.Count; i++)
         {
-            var col = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Margin = new Padding(0, 0, 28, 20), BackColor = Color.Transparent };
-            col.Controls.Add(new Label { Text = t, UseMnemonic = false, AutoSize = true, Font = new Font("Segoe UI", 14f), ForeColor = Color.FromArgb(40, 50, 65), Margin = new Padding(0, 0, 0, 10) });
-            cols.Controls.Add(col); return col;
+            var (t, _, rangs) = rubriques[i];
+            var lbl = new Label { Text = t, UseMnemonic = false, AutoSize = true, Font = new Font("Segoe UI", 14f), ForeColor = Color.FromArgb(40, 50, 65) };
+            page.Controls.Add(lbl);
+            foreach (var rang in rangs)
+                for (int j = 0; j < rang.Count; j++)
+                {
+                    var it = rang[j];
+                    var tu = new Tuile(it.Titre, it.Leg, it.Gl, it.C, new Size(100, 100), it.A) { Margin = Padding.Empty };
+                    rang[j] = it with { Ctl = tu };
+                    page.Controls.Add(tu);
+                }
+            rubriques[i] = (t, lbl, rangs);
         }
-        FlowLayoutPanel Rang(FlowLayoutPanel col) { var r = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent }; col.Controls.Add(r); return r; }
-        void T(Control parent, string titre, string leg, string gl, Color c, Size sz, Action a) => parent.Controls.Add(new Tuile(titre, leg, gl, c, sz, a));
-
-        var v = Rubrique("Ventes");
-        T(v, "Préparer un devis", "Devis", "devis", Violet, Gd, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.DV)));
-        T(v, "Préparer une facture", "Facture", "facture", Violet, Gd, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.FA)));
-        var r1 = Rang(v);
-        T(r1, "", "Commandes", "commande", VertFonce, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.BC)));
-        T(r1, "", "Bons de livraison", "camion", VertFonce, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.BL)));
-        var r1b = Rang(v);
-        T(r1b, "", "Avoirs", "avoir", Violet, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.AV)));
-        T(r1b, "", "Vente comptoir", "caisse", VertFonce, Pt, main.VenteComptoir);
-        var r1c = Rang(v);
-        T(r1c, "", "Acomptes", "facture", Violet, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.AC)));
-        T(r1c, "", "Abonnements", "abonnement", Violet, Pt, () => main.Liste(Listes.Abonnements(main)));
-        var r1d = Rang(v);
-        T(r1d, "", "Retours clients", "camion", VertFonce, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.RT)));
-        T(r1d, "", "Commerciaux", "client", Bleu, Pt, () => main.Liste(Listes.Commerciaux(main)));
-
-        var a = Rubrique("Achats");
-        T(a, "Commander à un fournisseur", "Commandes fournisseurs", "commande", Brun, Gd, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.CF)));
-        var r2 = Rang(a);
-        T(r2, "", "Réceptions", "camion", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.BR)));
-        T(r2, "", "Factures fourn.", "facture", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.FF)));
-        var r2c = Rang(a);
-        T(r2c, "", "Demandes de prix", "devis", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.DF)));
-        T(r2c, "", "Réappro.", "panier", Brun, Pt, () => Outils.Reappro(main));
-        T(a, "Mes fournisseurs", "Fournisseurs", "fournisseur", Bleu, Gd, () => main.Liste(Listes.Tiers(main, false)));
-        T(a, "Mes clients", "Clients", "clients", Bleu, Gd, () => main.Liste(Listes.Tiers(main, true)));
-        var r2b = Rang(a);
-        T(r2b, "", "Prospects", "prospect", Bleu, Pt, () => main.Liste(Listes.Tiers(main, true, true)));
-        T(r2b, "", "Échanges", "devis", Bleu, Pt, () => main.Liste(Listes.Echanges(main)));
-
-        var s = Rubrique("Articles / Stock");
-        T(s, "Consulter mes articles", "Articles", "boite", Orange, Gd, () => main.Liste(Listes.Articles(main)));
-        var r3 = Rang(s);
-        T(r3, "", "Nouvel article", "plus", Vert, Pt, () => Fiches.Article(main, null));
-        T(r3, "", "Achats", "panier", Vert, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.FF)));
-        T(s, "Gérer mes stocks", "Stocks", "boites", Vert, Gd, () => main.Liste(Listes.Mouvements(main)));
-        var r3b = Rang(s);
-        T(r3b, "", "Inventaire", "inventaire", Vert, Pt, () => Fiches.Mvt(main));
-        T(r3b, "", "Mouvements", "mouvements", Vert, Pt, () => main.Liste(Listes.Mouvements(main)));
-
-        var rg = Rubrique("Règlements & Suivi");
-        var r4 = Rang(rg);
-        T(r4, "", "Règlements", "carte", Violet, Pt, () => main.Liste(Listes.Reglements(main)));
-        T(r4, "", "Relances", "relance", Violet, Pt, () => main.Ouvrir("relances", () => new RelanceForm()));
-        var r5 = Rang(rg);
-        T(r5, "", "Statistiques", "graphe", Violet, Pt, () => main.Ouvrir("etats", () => new EtatsForm()));
-        T(r5, "", "Tableau de bord", "tableau", Violet, Pt, () => main.Ouvrir("accueil", () => new DashboardForm(main)));
-        T(rg, "Caisse du magasin", "Caisse", "caisse", VertFonce, Gd, () => main.Liste(Listes.Caisse(main, main.VenteComptoir)));
-        T(rg, "Exporter vers la comptabilité", "Comptabilité", "compta", Brun, Gd, () => Outils.ExportCompta(main));
-        var r6 = Rang(rg);
-        T(r6, "", "XML (UBL)", "xml", Brun, Pt, () => Outils.ExportUblLot(main));
-        T(r6, "", "Intégrité", "bouclier", Brun, Pt, () => Outils.Integrite(main));
-        T(rg, "Paramètres de la société", "Paramètres", "parametres", Bleu, Gd, () => Fiches.Societe(main));
-
         Controls.Add(page);
-        Resize += (o, e) => cols.MaximumSize = new Size(Math.Max(300, ClientSize.Width - 60), 0);
+        Resize += (o, e) => Disposer();
+        Shown += (o, e) => Disposer();
         onChange = () => { if (!IsDisposed) { titre.Text = Data.Societe.Nom; Resumer(); } };
         Data.Changed += onChange;
         FormClosed += (o, e) => Data.Changed -= onChange;
         Resumer();
+        Disposer();
+    }
+
+    int Sc(double v) => (int)Math.Round(v * DeviceDpi / 96.0);
+
+    /// Place les tuiles pour occuper toute la fenêtre (largeur et hauteur), avec défilement seulement si elle est trop petite.
+    void Disposer()
+    {
+        if (enCalcul || ClientSize.Width < 50 || rubriques.Count == 0) return;
+        enCalcul = true;
+        try
+        {
+            SuspendLayout(); page.SuspendLayout();
+            int W = ClientSize.Width, H = ClientSize.Height;
+            int pad = Sc(30), gap = Sc(8), sg = Sc(26), lg = Sc(16);
+            titre.Location = new Point(pad, Sc(12));
+            resume.MaximumSize = new Size(Math.Max(200, W - 2 * pad), 0);
+            resume.Location = new Point(pad + Sc(2), titre.Bottom + Sc(2));
+            int top = resume.Bottom + Sc(14);
+            int n = rubriques.Count;
+            int TileW(int k) => ((W - 2 * pad - (k - 1) * sg) / k - gap) / 2;
+            int cols = n;
+            while (cols > 1 && TileW(cols) < Sc(105)) cols = cols > 2 ? 2 : 1;
+            int tw = Math.Min(TileW(cols), Sc(320));
+            int lignes = (n + cols - 1) / cols;
+            int titreH = rubriques[0].Lbl.PreferredHeight + Sc(8);
+            var rangsParLigne = Enumerable.Range(0, lignes).Select(l => rubriques.Skip(l * cols).Take(cols).Max(r => r.Rangs.Count)).ToList();
+            int totalRangs = rangsParLigne.Sum();
+            int dispo = H - top - Sc(16) - lignes * titreH - (lignes - 1) * lg - totalRangs * gap;
+            int th = Math.Clamp(dispo / Math.Max(1, totalRangs), Sc(70), Math.Max(Sc(70), Math.Min(Sc(160), tw)));
+            int colW = 2 * tw + gap;
+            // centre le bloc s'il reste de la place à droite
+            int blocW = cols * colW + (cols - 1) * sg;
+            int x0 = Math.Max(pad, (W - blocW) / 2);
+            int y = top;
+            for (int l = 0; l < lignes; l++)
+            {
+                for (int c = 0; c < cols; c++)
+                {
+                    int i = l * cols + c; if (i >= n) break;
+                    var (_, lbl, rangs) = rubriques[i];
+                    int x = x0 + c * (colW + sg);
+                    lbl.Location = new Point(x - Sc(2), y);
+                    int yy = y + titreH;
+                    foreach (var rang in rangs)
+                    {
+                        if (rang.Count == 1) rang[0].Ctl.Bounds = new Rectangle(x, yy, colW, th);
+                        else { rang[0].Ctl.Bounds = new Rectangle(x, yy, tw, th); rang[1].Ctl.Bounds = new Rectangle(x + tw + gap, yy, tw, th); }
+                        yy += th + gap;
+                    }
+                }
+                y += titreH + rangsParLigne[l] * (th + gap) + lg;
+            }
+            var pos = AutoScrollPosition;
+            page.Bounds = new Rectangle(pos.X, pos.Y, W, Math.Max(H, y + Sc(8)));
+            page.ResumeLayout(); ResumeLayout();
+            foreach (Control ct in page.Controls) ct.Invalidate();
+        }
+        finally { enCalcul = false; }
     }
 
     void Resumer()

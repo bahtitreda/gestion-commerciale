@@ -96,7 +96,8 @@ public class MainForm : Form
         menu.Items.Add(rech);
 
         // ruban : icônes groupées par thème
-        var ruban = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 98, BackColor = Color.FromArgb(247, 248, 250), WrapContents = false, Padding = new Padding(4, 4, 4, 0), AutoScroll = true };
+        var ruban = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 98, BackColor = Color.FromArgb(247, 248, 250), WrapContents = false, Padding = new Padding(4, 4, 4, 0), AutoScroll = false };
+        var boutons = new List<(Button B, string T)>(); var groupes = new List<(Panel Gp, FlowLayoutPanel Flow, Label Cap)>();
         ruban.Paint += (s, e) => { using var pen = new Pen(Theme.Ligne); e.Graphics.DrawLine(pen, 0, ruban.Height - 1, ruban.Width, ruban.Height - 1); };
         void Groupe(string titre, params (string t, string gl, Action a, string tip)[] btns)
         {
@@ -108,12 +109,14 @@ public class MainForm : Form
                 var b = new Button { Text = t, Image = Glyphe.Dessiner(gl, 30, Color.FromArgb(52, 62, 78)), TextImageRelation = TextImageRelation.ImageAboveText, ImageAlign = ContentAlignment.TopCenter, TextAlign = ContentAlignment.BottomCenter, FlatStyle = FlatStyle.Flat, AutoSize = true, MinimumSize = new Size(62, 66), Font = new Font("Segoe UI", 8.5f), Margin = new Padding(1), Padding = new Padding(2, 4, 2, 2), Cursor = Cursors.Hand };
                 b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = Theme.BleuClair; b.FlatAppearance.MouseDownBackColor = Color.FromArgb(190, 210, 238);
                 b.Click += (s, e) => a();
-                if (tip != null) tt.SetToolTip(b, tip);
+                tt.SetToolTip(b, tip ?? t.Replace("\n", " "));
+                boutons.Add((b, t));
                 flow.Controls.Add(b);
             }
             var cap = new Label { Text = titre, Dock = DockStyle.Bottom, Height = 18, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gray, Font = new Font("Segoe UI", 7.5f) };
             gp.Controls.Add(flow); gp.Controls.Add(cap);
             gp.Width = flow.PreferredSize.Width + 8;
+            groupes.Add((gp, flow, cap));
             gp.Paint += (s, e) => { using var pen = new Pen(Color.FromArgb(214, 219, 226)); e.Graphics.DrawLine(pen, gp.Width - 1, 6, gp.Width - 1, gp.Height - 6); };
             ruban.Controls.Add(gp);
         }
@@ -144,6 +147,42 @@ public class MainForm : Form
             ("XML\nUBL", "xml", () => Outils.ExportUblLot(this), "Facturation électronique : export XML (UBL)"),
             ("Intégrité", "bouclier", () => Outils.Integrite(this), "Contrôle d'intégrité des factures validées"));
         Groupe("Sauvegarde", ("Sauvegarde", "sauvegarde", Sauvegarder, "Sauvegarder la base"));
+        // le ruban s'adapte : libellés sous les icônes si la place suffit, sinon icônes seules (avec info-bulle)
+        bool calcul = false;
+        void Appliquer(bool compact)
+        {
+            float k = DeviceDpi / 96f;
+            foreach (var (b, t) in boutons)
+            {
+                b.Text = compact ? "" : t;
+                b.MinimumSize = compact ? new Size((int)(44 * k), (int)(44 * k)) : new Size((int)(62 * k), (int)(66 * k));
+                b.Padding = compact ? new Padding(2) : new Padding(2, 4, 2, 2);
+            }
+            int h = 0;
+            foreach (var (gp, flow, cap) in groupes)
+            {
+                var ps = flow.PreferredSize;
+                gp.Width = ps.Width + 8; gp.Height = ps.Height + cap.Height + 2;
+                h = Math.Max(h, gp.Height);
+            }
+            ruban.Height = h + ruban.Padding.Vertical + 2;
+        }
+        void Ajuster()
+        {
+            if (calcul) return; calcul = true;
+            try
+            {
+                ruban.SuspendLayout();
+                Appliquer(false);
+                int total = groupes.Sum(g => g.Gp.Width + g.Gp.Margin.Horizontal) + ruban.Padding.Horizontal;
+                if (total > ruban.ClientSize.Width) Appliquer(true);
+                ruban.ResumeLayout();
+            }
+            finally { calcul = false; }
+        }
+        ruban.SizeChanged += (s, e) => Ajuster();
+        Shown += (s, e) => Ajuster();
+        Ajuster();
 
         // barre de navigation
         var navPanel = new Panel { Dock = DockStyle.Left, Width = 215, BackColor = Theme.Nav, Visible = false };

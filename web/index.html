@@ -91,16 +91,16 @@ nav.side .rg>em{font-style:normal;font-size:11px;color:#8a96a3;text-align:center
 nav.side a{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;min-width:60px;max-width:92px;padding:5px 7px 4px;border-radius:4px;color:var(--sidek);text-decoration:none;font-size:12px;line-height:1.15;text-align:center;white-space:normal}
 nav.side a svg{width:28px;height:28px;flex:none}
 nav.side a:hover{background:#dde8f5}nav.side a.on{background:#cfe0f3;color:#123}
-main{padding:22px 30px;max-width:none;width:100%;flex:1}
-.desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px;max-width:1500px}
-.desk h3{font-weight:400;font-size:20px;margin:0 0 10px;color:#2b3644}
+main{padding:12px 24px;max-width:none;width:100%;flex:1}
+.desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;max-width:1500px}
+.desk h3{font-weight:400;font-size:16px;margin:0 0 2px;color:#2b3644}
 .desk .sec{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 .desk .sec h3{grid-column:1/-1}
-.tile{position:relative;display:flex;align-items:center;gap:14px;--th:clamp(66px,calc((100vh - var(--deskTop,330px) - 64px)/6),130px);height:var(--th);padding:0 14px 24px;white-space:normal;line-height:1.2;border:0;border-radius:0;color:#fff;text-align:left;font-size:16px;font-weight:400;cursor:pointer;overflow:hidden;min-height:0}
+.tile{position:relative;display:flex;align-items:center;gap:14px;--th:clamp(42px,calc((100vh - var(--deskTop,330px) - 54px)/6),130px);height:var(--th);padding:0 14px min(24px,34%);white-space:normal;line-height:1.2;border:0;border-radius:0;color:#fff;text-align:left;font-size:16px;font-weight:400;cursor:pointer;overflow:hidden;min-height:0}
 .tile.big{grid-column:span 2}
 .tile:not(.big){justify-content:center}
-.tile svg{height:calc(var(--th)*.42);width:auto;flex:none}
-.tile i{position:absolute;left:0;right:0;bottom:0;height:24px;line-height:24px;padding:0 9px;background:#00000026;font-style:normal;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile svg{height:calc(var(--th)*.4);width:auto;flex:none}
+.tile i{position:absolute;left:0;right:0;bottom:0;height:min(24px,34%);line-height:1;display:flex;align-items:center;padding:0 9px;background:#00000026;font-style:normal;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile:hover{filter:brightness(1.08)}.tile:focus-visible{outline:3px dashed #fff;outline-offset:-5px}
 .c-bl{background:#1791d2}.c-vi{background:#8757af}.c-or{background:#eb6428}.c-ve{background:#46a546}.c-vf{background:#19825f}.c-br{background:#a06e3c}
 .desk-head h1{font-weight:300;font-size:30px;margin:0}.desk-head p{margin:2px 0 18px;color:var(--mut)}
@@ -108,7 +108,7 @@ h1{font-size:28px}
 tr.click:hover td{background:#e3eefa}
 input,select,textarea{background:#fff}
 .dlg{background:#f4f6f8}
-#pconly{display:none}@media (max-width:1500px){nav.side a{padding:5px 2px 4px;min-width:54px;font-size:11.5px}nav.side .rg{padding:0 2px}}
+#pconly{display:none}@media (max-width:1500px){nav.side a{padding:5px 2px 4px;min-width:54px;font-size:11.5px}nav.side .rg{padding:0 2px}}@media (max-width:1320px){nav.side a{min-width:46px;max-width:80px;font-size:11px;padding:4px 1px 3px}nav.side a svg{width:22px;height:22px}nav.side .rg>em{font-size:10px}}
 html.mobile #pconly{display:flex}@media (max-width:899px){#pconly{display:flex}}#pconly{position:fixed;inset:0;z-index:200;background:#e8eaec;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:18px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -116,7 +116,7 @@ html.mobile #pconly{display:flex}@media (max-width:899px){#pconly{display:flex}}
 <body>
 <div class="app">
 <div class="topbar"><b id="brand">Gestion commerciale</b><span class="sp"></span><span id="who"></span></div>
-<nav class="side" id="nav"><div class="rg"><div><a href="#bureau" data-i="home">Accueil</a><a href="#tableau" data-i="dash">Tableau de bord</a><a href="#rapports" data-i="chart">Statistiques</a><a href="#parametres" data-i="gear">Réglages</a></div><em>Mon bureau</em></div><div class="rg"><div><a href="#clients" data-i="user">Clients</a><a href="#prospects" data-i="userplus">Prospects</a><a href="#fournisseurs" data-i="truck">Fournisseurs</a><a href="#commerciaux" data-i="users">Commerciaux</a><a href="#echanges" data-i="chat">Échanges</a></div><em>Tiers</em></div><div class="rg"><div><a href="#articles" data-i="box">Articles</a><a href="#stock" data-i="arrows">Mouvements de stock</a><a href="#reappro" data-i="basket">Réappro.</a></div><em>Articles</em></div><div class="rg"><div><a href="#ventes" data-i="file">Pièces clients</a><a href="#achats" data-i="files">Pièces fourn.</a><a href="#abonnements" data-i="repeat">Abonne­ments</a></div><em>Facturation</em></div><div class="rg"><div><a href="#reglements" data-i="card">Règlements</a><a href="#relances" data-i="pen">Relances</a><a href="#caisse" data-i="till">Caisse</a></div><em>Trésorerie</em></div><div class="rg"><div><a href="#compta" data-i="ledger">Liaison compta</a></div><em>Comptabilité</em></div></nav>
+<nav class="side" id="nav"><div class="rg"><div><a href="#bureau" data-i="home">Accueil</a><a href="#tableau" data-i="dash">Tableau de bord</a><a href="#rapports" data-i="chart">Statistiques</a><a href="#parametres" data-i="gear">Réglages</a></div><em>Mon bureau</em></div><div class="rg"><div><a href="#clients" data-i="user">Clients</a><a href="#prospects" data-i="userplus">Prospects</a><a href="#fournisseurs" data-i="truck">Fournisseurs</a><a href="#commerciaux" data-i="users">Commerciaux</a><a href="#echanges" data-i="chat">Échanges</a></div><em>Tiers</em></div><div class="rg"><div><a href="#articles" data-i="box">Articles</a><a href="#stock" data-i="arrows">Mouvements de stock</a><a href="#reappro" data-i="basket">Réappro.</a></div><em>Articles</em></div><div class="rg"><div><a href="#ventes" data-i="file">Pièces clients</a><a href="#achats" data-i="files">Pièces fourn.</a><a href="#abonnements" data-i="repeat">Abonne­ments</a></div><em>Facturation</em></div><div class="rg"><div><a href="#reglements" data-i="card">Règlements</a><a href="#relances" data-i="pen">Relances</a><a href="#caisse" data-i="till">Caisse</a></div><em>Trésorerie</em></div><div class="rg"><div><a href="#compta" data-i="ledger">Compta</a></div><em>Comptabilité</em></div></nav>
 <main id="main"><h1>Gestion commerciale</h1><p class="sub">Connexion à votre base de données…</p></main>
 </div>
 <div id="ovs"></div>
@@ -814,7 +814,7 @@ V.compta=()=>{const y=today().slice(0,4),dr=S.docs.filter(draft),nx=S.docs.filte
 /* ---------- tableau de bord : alertes ---------- */
 function dash2(){const L=[],dr=S.docs.filter(draft).length,ab=abosDue().length,rl=relancesDues().length,rp=reapproList().length,ra=S.echanges.filter(e=>e.rappel&&e.rappel<=today()).length;
  if(dr)L.push(`<a href="#ventes">${dr} facture${dr>1?'s':''} en brouillon à valider</a>`);if(rl)L.push(`<a href="#relances">${rl} relance${rl>1?'s':''} à envoyer</a>`);if(ab)L.push(`<a href="#abonnements">${ab} abonnement${ab>1?'s':''} à facturer</a>`);if(rp)L.push(`<a href="#reappro">${rp} article${rp>1?'s':''} à commander</a>`);if(ra)L.push(`<a href="#echanges">${ra} rappel${ra>1?'s':''} client</a>`);
- return L.length?`<div class="banner" style="margin-bottom:18px">À faire : ${L.join(' · ')}</div>`:''}
+ return L.length?`<div class="banner" style="margin-bottom:8px;padding:4px 12px;font-size:13px">À faire : ${L.join(' · ')}</div>`:''}
 
 /* ---------- paramètres avancés ---------- */
 function params2(){const c=S.cfg,F=(l)=>fields(c,l);

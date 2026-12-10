@@ -175,7 +175,7 @@ function loadLocal(){try{const d=JSON.parse((NAT?NAT.load():localStorage.getItem
 async function api(a,b){
  const r=await fetch('api.php?a='+a,{method:b?'POST':'GET',headers:b?{'Content-Type':'application/json','X-GC':'1'}:{},body:b?JSON.stringify(b):undefined,credentials:'same-origin',cache:'no-store'});
  const j=await r.json().catch(()=>({}));
- if(r.status===401&&a!=='login'){showLogin();throw 'Session expirée : reconnectez-vous'}
+ if(r.status===401&&a!=='login'&&a!=='register'){showLogin();throw 'Session expirée : reconnectez-vous'}
  if(r.status===503&&j.err==='install'){location.href='install.php';throw 'install'}
  if(!r.ok)throw (j.err||('Erreur serveur '+r.status));
  return j;
@@ -184,14 +184,15 @@ async function srvLoad(){
  const j=await api('load');rev=j.rev;me={login:j.login,admin:j.admin};
  for(const k of K){const a=j.data[k]||[];if(k==='cfg'){const c=a.find(x=>x.id==='main');S.cfg=c?{...DEF,...c}:{...DEF,cnt:{}}}else S[k]=a}
 }
-function showLogin(err){
+function showLogin(err,reg){
  let o=document.getElementById('login');
  if(!o){o=document.createElement('div');o.id='login';document.body.append(o)}
- o.innerHTML='<form class="lg"><h2>Gestion commerciale</h2><p class="sub">Connectez-vous pour accéder à vos données.</p>'+(err?'<p class="lgerr">'+esc(err)+'</p>':'')+'<label>Identifiant<input name="l" autocomplete="username" required></label><label>Mot de passe<input name="p" type="password" autocomplete="current-password" required></label><button class="btn pri">Se connecter</button></form>';
+ o.innerHTML='<form class="lg"><h2>Gestion commerciale</h2><p class="sub">'+(reg?'Créez votre compte gratuit. Vos données ne sont visibles que par vous.':'Connectez-vous pour accéder à vos données.')+'</p>'+(err?'<p class="lgerr">'+esc(err)+'</p>':'')+'<label>Identifiant'+(reg?' (3 caractères min., sans espace)':'')+'<input name="l" autocomplete="username" required></label><label>Mot de passe'+(reg?' (8 caractères min.)':'')+'<input name="p" type="password" autocomplete="'+(reg?'new-password':'current-password')+'" required '+(reg?'minlength="8"':'')+'></label>'+(reg?'<label>Confirmer le mot de passe<input name="p2" type="password" autocomplete="new-password" required minlength="8"></label><input name="site" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">':'')+'<button class="btn pri">'+(reg?'Créer mon compte':'Se connecter')+'</button><p style="margin-top:14px;text-align:center"><a href="#" id="lgsw">'+(reg?'J’ai déjà un compte : me connecter':'Pas encore de compte ? Créer un compte')+'</a></p></form>';
  const f=o.querySelector('form');f.l.focus();
- f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;
-  try{await api('login',{login:f.l.value,pass:f.p.value});o.remove();await srvLoad();route()}
-  catch(x){showLogin(String(x))}};
+ o.querySelector('#lgsw').onclick=e=>{e.preventDefault();showLogin('',!reg)};
+ f.onsubmit=async e=>{e.preventDefault();if(reg&&f.p.value!==f.p2.value)return showLogin('Les deux mots de passe sont différents',1);const b=f.querySelector('button');b.disabled=true;
+  try{await api(reg?'register':'login',{login:f.l.value,pass:f.p.value,site:reg?f.site.value:undefined});o.remove();await srvLoad();route();if(reg)toast('Compte créé. Commencez par renseigner votre société dans Paramètres.')}
+  catch(x){showLogin(String(x),reg)}};
 }
 async function srvPoll(){
  if(!SRV||!me||document.getElementById('login'))return;
@@ -406,7 +407,7 @@ V.parametres=()=>`<h1>Paramètres</h1><p class="sub">Ces informations apparaisse
  <form id="cfgf" class="card"><div class="grid">${CF.map(([k,l])=>`<label>${l}<input name="${k}" value="${esc(S.cfg[k])}"></label>`).join('')}</div><label style="margin-top:12px">Pied de page des documents<textarea name="foot" rows="2">${esc(S.cfg.foot)}</textarea></label><div class="bar"><button class="pri" type="submit">Enregistrer</button></div></form>
  ${params2()}
  <h2>Sauvegarde</h2><div class="card"><p>Téléchargez une copie complète de vos données, ou restaurez une sauvegarde précédente.</p><div class="bar"><button data-a="backup">Télécharger la sauvegarde (JSON)</button><label class="btn" style="display:inline-flex;align-items:center;color:var(--ink)">Restaurer une sauvegarde<input type="file" id="restore" accept=".json,application/json" style="display:none"></label><button data-a="copyBackup">Copier la sauvegarde</button></div></div>
- ${mode==='srv'?`<h2>Compte et utilisateurs</h2><div class="card"><p>Connecté en tant que <b>${esc(me&&me.login)}</b>${me&&me.admin?' (administrateur)':''}.</p><div class="bar"><button data-a="pwd">Changer mon mot de passe</button>${me&&me.admin?'<button data-a="users">Gérer les utilisateurs</button>':''}<button data-a="logout">Se déconnecter</button></div></div>`:''}
+ ${mode==='srv'?`<h2>Mon compte</h2><div class="card"><p>Connecté en tant que <b>${esc(me&&me.login)}</b>. Les données de ce compte ne sont visibles que par lui.</p><div class="bar"><button data-a="pwd">Changer mon mot de passe</button><button data-a="logout">Se déconnecter</button><span class="sp"></span><button class="dan" data-a="delacc">Supprimer mon compte</button></div></div>`:''}
  <h2>Zone sensible</h2><div class="card"><div class="bar"><button data-a="demo">Charger les données de démonstration</button><button class="dan" data-a="wipe">Effacer toutes les données</button></div><p class="note">Stockage : ${mode==='db'?'base de données de votre compte Claude, accessible depuis tous vos appareils.':mode==='file'?'fichier sur cet ordinateur, dans '+esc(NAT.dir())+' (une copie de sauvegarde est faite chaque jour dans le sous-dossier « sauvegardes »).':'ce navigateur uniquement.'}</p>${mode==='file'?'<div class="bar"><button data-a="openDir">Ouvrir le dossier des données</button></div>':''}</div>`;
 
 /* ---------- boîtes de dialogue ---------- */
@@ -839,10 +840,11 @@ const A={
  csvRep:d=>{const R=reportData();const M={byC:[['Client','Pièces','CA HT','CA TTC'],...R.byC.map(c=>[c.n,c.nb,cn(c.ht),cn(c.ttc)])],byA:[['Article','Quantité','CA HT','Marge'],...R.byA.map(a=>[a.n,r2(a.q),cn(a.ht),cn(a.ht-a.c)])],age:[['Client','Non échu','1-30 j','31-60 j','61-90 j','+90 j'],...R.age.map(a=>[a.n,...a.v.map(cn)])]};saveFile('rapport-'+d.r+'.csv',csv(M[d.r]))},
  logout:async()=>{try{await api('logout',{})}catch(e){}me=null;for(const k of K)S[k]=k==='cfg'?{...DEF,cnt:{}}:[];showLogin()},
  pwd:()=>{const o=openDlg(`<h2>Changer mon mot de passe</h2><form id="pwf"><div class="grid"><label>Nouveau mot de passe<input name="p" type="password" minlength="8" required autocomplete="new-password"></label><label>Confirmer<input name="p2" type="password" minlength="8" required autocomplete="new-password"></label></div><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="pri">Enregistrer</button></div></form>`,'sm');
-  o.querySelector('#pwf').onsubmit=async e=>{e.preventDefault();const f=e.target;if(f.p.value!==f.p2.value)return toast('Les deux mots de passe sont différents');try{const u=(await api('users').catch(()=>null));const id=u?u.users.find(x=>x.login===me.login).id:(await api('me')).id;await api('user',{id,pass:f.p.value});toast('Mot de passe modifié');closeDlg()}catch(x){toast(String(x))}}},
+  o.querySelector('#pwf').onsubmit=async e=>{e.preventDefault();const f=e.target;if(f.p.value!==f.p2.value)return toast('Les deux mots de passe sont différents');try{await api('pwd',{pass:f.p.value});toast('Mot de passe modifié');closeDlg()}catch(x){toast(String(x))}}},
  users:async()=>{let L;try{L=(await api('users')).users}catch(e){return toast(String(e))}
   const o=openDlg(`<h2>Utilisateurs</h2>${tbl([['Identifiant'],['Rôle'],['']],L.map(u=>`<tr><td>${esc(u.login)}</td><td>${+u.admin?'Administrateur':'Utilisateur'}</td><td class="n">${u.login===me.login?'':`<button data-a="udel" data-id="${u.id}" class="dan">Supprimer</button>`}</td></tr>`))}<h2>Ajouter un utilisateur</h2><form id="uf"><div class="grid"><label>Identifiant<input name="login" required></label><label>Mot de passe (8 caractères min.)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><label>Rôle<select name="admin"><option value="">Utilisateur</option><option value="1">Administrateur</option></select></label></div><div class="bar"><span class="sp"></span><button type="button" data-a="close">Fermer</button><button class="pri">Ajouter</button></div></form>`);
   o.querySelector('#uf').onsubmit=async e=>{e.preventDefault();const d=formObj(e.target);try{await api('user',{login:d.login,pass:d.pass,admin:!!d.admin});toast('Utilisateur ajouté');o.remove();A.users()}catch(x){toast(String(x))}}},
+ delacc:()=>{const o=openDlg(`<h2>Supprimer mon compte</h2><p>Toutes les données de ce compte seront effacées définitivement. Téléchargez une sauvegarde avant si besoin.</p><form id="daf"><label>Mot de passe<input name="p" type="password" required autocomplete="current-password"></label><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="dan">Supprimer définitivement</button></div></form>`,'sm');o.querySelector('#daf').onsubmit=async e=>{e.preventDefault();try{await api('delaccount',{pass:e.target.p.value});me=null;for(const k of K)S[k]=k==='cfg'?{...DEF,cnt:{}}:[];$('#ovs').innerHTML='';showLogin('Compte supprimé.')}catch(x){toast(String(x))}}},
  udel:d=>ask('Supprimer cet utilisateur ?','Supprimer',async()=>{try{await api('user',{id:+d.id,delete:1});$('#ovs').lastElementChild.remove();A.users()}catch(x){toast(String(x))}}),
  backup:()=>saveFile('sauvegarde-gestion-'+today()+'.json',JSON.stringify(S)),
  copyBackup:async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Sauvegarde copiée dans le presse-papiers')}catch(e){toast('Copie refusée par le navigateur')}},

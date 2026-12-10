@@ -135,7 +135,7 @@ public class BureauForm : Form
         T(a, "Commander à un fournisseur", "Commandes fournisseurs", "commande", Brun, Gd, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.CF)));
         var r2 = Rang(a);
         T(r2, "", "Réceptions", "camion", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.BR)));
-        T(r2, "", "Factures fournisseurs", "facture", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.FF)));
+        T(r2, "", "Factures fourn.", "facture", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.FF)));
         T(a, "Mes fournisseurs", "Fournisseurs", "fournisseur", Bleu, Gd, () => main.Liste(Listes.Tiers(main, false)));
         T(a, "Mes clients", "Clients", "clients", Bleu, Gd, () => main.Liste(Listes.Tiers(main, true)));
 

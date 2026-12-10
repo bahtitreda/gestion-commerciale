@@ -87,7 +87,7 @@ public class Tuile : Control
         else g.DrawImage(img, new Rectangle((Width - gs) / 2, (Height - 26 - gs) / 2, gs, gs));
         using (var f2 = new Font("Segoe UI", 8.5f))
             g.DrawString(legende, f2, Brushes.White, 7, Height - 21);
-        if (Focused) using (var pf = new Pen(Color.White, 2) { DashStyle = DashStyle.Dot }) g.DrawRectangle(pf, 2, 2, Width - 5, Height - 5);
+        if (Focused && ShowFocusCues) using (var pf = new Pen(Color.White, 2) { DashStyle = DashStyle.Dot }) g.DrawRectangle(pf, 2, 2, Width - 5, Height - 5);
     }
 }
 
@@ -109,13 +109,13 @@ public class BureauForm : Form
         page.Controls.Add(titre); page.Controls.Add(resume);
         var cols = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(1400, 0), BackColor = Color.Transparent, Margin = new Padding(0) };
         page.Controls.Add(cols);
-        const int S = 118, G = 8, L = S * 2 + G;
+        const int S = 110, G = 8, L = S * 2 + G;
         Size Pt = new(S, S), Gd = new(L, S);
 
         FlowLayoutPanel Rubrique(string t)
         {
-            var col = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Margin = new Padding(0, 0, 34, 20), BackColor = Color.Transparent };
-            col.Controls.Add(new Label { Text = t, AutoSize = true, Font = new Font("Segoe UI", 14f), ForeColor = Color.FromArgb(40, 50, 65), Margin = new Padding(0, 0, 0, 10) });
+            var col = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Margin = new Padding(0, 0, 28, 20), BackColor = Color.Transparent };
+            col.Controls.Add(new Label { Text = t, UseMnemonic = false, AutoSize = true, Font = new Font("Segoe UI", 14f), ForeColor = Color.FromArgb(40, 50, 65), Margin = new Padding(0, 0, 0, 10) });
             cols.Controls.Add(col); return col;
         }
         FlowLayoutPanel Rang(FlowLayoutPanel col) { var r = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent }; col.Controls.Add(r); return r; }

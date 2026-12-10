@@ -78,3 +78,15 @@ jobs:
           $tag = "v$v"
           gh release delete $tag --yes --cleanup-tag 2>$null
           gh release create $tag (Get-ChildItem out\*.exe).FullName --title "Gestion Commerciale $v (Windows)" --notes "Installateur Windows de Gestion Commerciale $v. Téléchargez le fichier .exe ci-dessous et lancez-le. Aucun droit administrateur n'est nécessaire." --target $env:GITHUB_SHA
+
+      - name: Version de test portable (sans installateur)
+        if: success() && github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = ([xml](Get-Content dotnet/GestionCommerciale/GestionCommerciale.csproj)).Project.PropertyGroup.Version | Select-Object -First 1
+          $zip = "GestionCommerciale-$v-portable.zip"
+          Compress-Archive -Path publish\GestionCommerciale.exe -DestinationPath $zip -Force
+          gh release delete test --yes --cleanup-tag 2>$null
+          gh release create test $zip --prerelease --title "Version de test $v (portable, sans installateur)" --notes "Version de test, sans installateur. Décompressez le zip, puis double-cliquez sur GestionCommerciale.exe. Les données sont dans Documents\Gestion Commerciale (les mêmes que la version installée). Ce fichier est remplacé à chaque amélioration." --target $env:GITHUB_SHA

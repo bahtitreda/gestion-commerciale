@@ -83,6 +83,14 @@ public static class SelfTest
                 Shot(main, Path.Combine(outDir, "ecran-bureau.png"));
                 main.Ouvrir("accueil", () => new DashboardForm(main)); Application.DoEvents();
                 Shot(main, Path.Combine(outDir, "ecran-accueil.png"));
+                using (var bf = new BureauForm(main) { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Location = new Point(0, 0) })
+                {
+                    bf.Show(); bf.Size = new Size(1300, 800); bf.PerformLayout(); Application.DoEvents();
+                    using var bmp = new Bitmap(1300, 800);
+                    bf.DrawToBitmap(bmp, new Rectangle(0, 0, 1300, 800));
+                    bmp.Save(Path.Combine(outDir, "ecran-bureau-grand.png"));
+                    bf.Close();
+                }
                 main.Liste(Listes.Pieces(main, TypePiece.FA)); Application.DoEvents();
                 Shot(main, Path.Combine(outDir, "ecran-factures.png"));
                 foreach (var s in new[] { Listes.Tiers(main, true), Listes.Tiers(main, false), Listes.Articles(main), Listes.Reglements(main), Listes.Mouvements(main), Listes.Caisse(main, () => { }) }) main.Liste(s);

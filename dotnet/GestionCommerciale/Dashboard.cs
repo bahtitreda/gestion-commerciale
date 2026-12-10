@@ -179,9 +179,11 @@ public class EtatsForm : Form
         {
             ("TVA", new[] { "Taux", "Base ventes", "TVA collectée", "Base achats", "TVA déductible", "Solde" }),
             ("Ventes par client", new[] { "Client", "Pièces", "CA HT", "CA TTC" }),
-            ("Ventes par article", new[] { "Article", "Quantité", "CA HT", "Marge", "Taux de marge" }),
+            ("Ventes par article", new[] { "Article", "Quantité", "CA HT", "Marge", "Taux de marque" }),
+            ("Ventes par commercial", new[] { "Commercial", "Pièces", "CA HT", "Marge", "Commission %", "Commission" }),
+            ("Réapprovisionnement", new[] { "Article", "Fournisseur", "Stock", "En commande", "Minimum", "À commander" }),
             ("Balance âgée clients", new[] { "Client", "Non échu", "1 à 30 j", "31 à 60 j", "61 à 90 j", "Plus de 90 j", "Total" }),
-            ("Valeur du stock", new[] { "Référence", "Article", "Stock", "Prix achat", "Valeur" }),
+            ("Valeur du stock", new[] { "Référence", "Article", "Stock", "Prix de revient", "Valeur" }),
         })
         {
             var g = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AutoGenerateColumns = false };
@@ -214,14 +216,18 @@ public class EtatsForm : Form
         foreach (var c in R.ParClient) g.Rows.Add(c.Client, c.Nb.ToString(), c.HT, c.TTC);
         g = grilles["Ventes par article"]; g.Rows.Clear();
         foreach (var a in R.ParArticle) g.Rows.Add(a.Article, Gc.Q(a.Qte), a.HT, a.Marge, a.HT != 0 ? (a.Marge / a.HT * 100).ToString("0") + " %" : "");
+        g = grilles["Ventes par commercial"]; g.Rows.Clear();
+        foreach (var c in R.ParCommercial) g.Rows.Add(c.Commercial, c.Nb.ToString(), c.HT, c.Marge, Gc.Q(c.Taux) + " %", c.Commission);
+        g = grilles["Réapprovisionnement"]; g.Rows.Clear();
+        foreach (var p in Gc.Reappro()) g.Rows.Add(p.Article.Ref + " · " + p.Article.Designation, p.Fournisseur?.Nom ?? "(aucun)", Gc.Q(p.Stock), Gc.Q(p.EnCommande), Gc.Q(p.Min), Gc.Q(p.AQuantite));
         g = grilles["Balance âgée clients"]; g.Rows.Clear();
         foreach (var b in R.Balance) g.Rows.Add(new object[] { b.Client }.Concat(b.Tranches.Select(x => (object)Gc.R2(x))).Append(Gc.R2(b.Tranches.Sum())).ToArray());
         g = grilles["Valeur du stock"]; g.Rows.Clear();
         decimal tot = 0;
         foreach (var a in Data.Articles.Where(a => !a.EstService).OrderBy(a => a.Ref))
         {
-            var s = Gc.Stock(a); var v = Gc.R2(Math.Max(0, s) * a.PrixAchat); tot += v;
-            g.Rows.Add(a.Ref, a.Designation, Gc.Q(s), a.PrixAchat, v);
+            var s = Gc.Stock(a); var v = Gc.R2(Math.Max(0, s) * a.PrixRevient); tot += v;
+            g.Rows.Add(a.Ref, a.Designation, Gc.Q(s), Gc.R2(a.PrixRevient), v);
         }
         var i = g.Rows.Add("", "TOTAL", "", null, tot); g.Rows[i].DefaultCellStyle.Font = Theme.Gras;
     }

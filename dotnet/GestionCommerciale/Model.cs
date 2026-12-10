@@ -1,6 +1,6 @@
 namespace GestionCommerciale;
 
-public enum TypePiece { DV, BC, BL, FA, AV, CF, BR, FF, AF, AC }
+public enum TypePiece { DV, BC, BL, FA, AV, CF, BR, FF, AF, AC, RT, DF }
 
 public class TypeInfo
 {
@@ -20,7 +20,7 @@ public static class Types
     {
         [TypePiece.DV] = new TypeInfo { Nom = "Devis", Pluriel = "Devis", Vente = true, Suivants = new[] { TypePiece.BC, TypePiece.BL, TypePiece.FA, TypePiece.AC } },
         [TypePiece.BC] = new TypeInfo { Nom = "Commande client", Pluriel = "Commandes clients", Vente = true, Feminin = true, Suivants = new[] { TypePiece.BL, TypePiece.FA, TypePiece.AC } },
-        [TypePiece.BL] = new TypeInfo { Nom = "Bon de livraison", Pluriel = "Bons de livraison", Vente = true, Stock = -1, Suivants = new[] { TypePiece.FA } },
+        [TypePiece.BL] = new TypeInfo { Nom = "Bon de livraison", Pluriel = "Bons de livraison", Vente = true, Stock = -1, Suivants = new[] { TypePiece.FA, TypePiece.RT } },
         [TypePiece.FA] = new TypeInfo { Nom = "Facture", Pluriel = "Factures", Vente = true, Stock = -1, Payable = true, Feminin = true, Suivants = new[] { TypePiece.AV } },
         [TypePiece.AV] = new TypeInfo { Nom = "Avoir", Pluriel = "Avoirs", Vente = true, Stock = 1, Avoir = true },
         [TypePiece.CF] = new TypeInfo { Nom = "Commande fournisseur", Pluriel = "Commandes fournisseurs", Feminin = true, Suivants = new[] { TypePiece.BR, TypePiece.FF } },
@@ -28,14 +28,16 @@ public static class Types
         [TypePiece.FF] = new TypeInfo { Nom = "Facture fournisseur", Pluriel = "Factures fournisseurs", Stock = 1, Payable = true, Feminin = true, Suivants = new[] { TypePiece.AF } },
         [TypePiece.AF] = new TypeInfo { Nom = "Avoir fournisseur", Pluriel = "Avoirs fournisseurs", Stock = -1, Avoir = true },
         [TypePiece.AC] = new TypeInfo { Nom = "Facture d'acompte", Pluriel = "Factures d'acompte", Vente = true, Payable = true, Feminin = true },
+        [TypePiece.RT] = new TypeInfo { Nom = "Bon de retour", Pluriel = "Bons de retour", Vente = true, Stock = 1, Suivants = new[] { TypePiece.AV } },
+        [TypePiece.DF] = new TypeInfo { Nom = "Demande de prix", Pluriel = "Demandes de prix", Feminin = true, Suivants = new[] { TypePiece.CF } },
     };
     public static TypeInfo I(this TypePiece t) => Info[t];
-    public static readonly TypePiece[] Ventes = { TypePiece.DV, TypePiece.BC, TypePiece.BL, TypePiece.FA, TypePiece.AC, TypePiece.AV };
+    public static readonly TypePiece[] Ventes = { TypePiece.DV, TypePiece.BC, TypePiece.BL, TypePiece.FA, TypePiece.AC, TypePiece.RT, TypePiece.AV };
     /// Factures de vente soumises à la numérotation continue (brouillon puis validation).
     public static bool Facture(TypePiece t) => t is TypePiece.FA or TypePiece.AV or TypePiece.AC;
     public static readonly string[] TypesEchange = { "Appel", "E-mail", "Visite", "Rendez-vous", "Relance", "Note" };
     public static readonly string[] Periodicites = { "Mensuelle", "Trimestrielle", "Semestrielle", "Annuelle" };
-    public static readonly TypePiece[] Achats = { TypePiece.CF, TypePiece.BR, TypePiece.FF, TypePiece.AF };
+    public static readonly TypePiece[] Achats = { TypePiece.DF, TypePiece.CF, TypePiece.BR, TypePiece.FF, TypePiece.AF };
     public static readonly string[] Modes = { "Espèces", "Chèque", "Virement", "Carte bancaire", "Effet / traite", "Prélèvement" };
     public static readonly string[] EtatsDevis = { "Brouillon", "Envoyé", "Accepté", "Refusé" };
 }
@@ -60,6 +62,10 @@ public class Societe
     public decimal FondCaisse { get; set; }
     public string PiedPage { get; set; } = "Merci de votre confiance.";
     public string Categories { get; set; } = "Standard;Revendeur;Grossiste";
+    public string Depots { get; set; } = "Principal";
+    public decimal TvaPort { get; set; } = 20;
+    public decimal EcartMax { get; set; } = 10;
+    public string MethodePrixAchat { get; set; } = "Prix moyen pondéré";   // ou « Dernier prix d'achat » ou « Aucune mise à jour »
     // comptes CGNC pour la liaison comptable
     public string CptClient { get; set; } = "3421";
     public string CptFournisseur { get; set; } = "4411";
@@ -72,10 +78,15 @@ public class Societe
     public string CptAcompteClient { get; set; } = "4421";
     public string CptBanque { get; set; } = "5141";
     public string CptCaisse { get; set; } = "5161";
+    public string CptPortVente { get; set; } = "7127";
+    public string CptPortAchat { get; set; } = "6142";
+    public string CptEcartCharge { get; set; } = "6588";
+    public string CptEcartProduit { get; set; } = "7588";
     public string JnlVente { get; set; } = "VT";
     public string JnlAchat { get; set; } = "AC";
     public string JnlBanque { get; set; } = "BQ";
     public string JnlCaisse { get; set; } = "CA";
+    public string JnlOD { get; set; } = "OD";
     // e-mail et relances
     public string SmtpServeur { get; set; } = "";
     public int SmtpPort { get; set; } = 587;
@@ -109,6 +120,7 @@ public class Tiers
     public string Notes { get; set; } = "";
     public bool Prospect { get; set; }
     public string CategorieTarif { get; set; } = "";
+    public string CommercialId { get; set; } = "";
 }
 
 public class Article
@@ -125,7 +137,10 @@ public class Article
     public decimal Tva { get; set; } = 20;
     public decimal StockInitial { get; set; }
     public decimal StockMin { get; set; }
+    public decimal StockMax { get; set; }
+    public decimal FraisApproche { get; set; }       // % ajouté au prix d'achat
     public string FournisseurId { get; set; } = "";
+    public decimal PrixRevient => Math.Round(PrixAchat * (1 + FraisApproche / 100m), 4);
     public bool EstService => Nature == "Service";
 }
 
@@ -161,6 +176,9 @@ public class Piece
     public string Empreinte { get; set; } = "";
     public string ExporteLe { get; set; } = "";
     public string AbonnementId { get; set; } = "";
+    public decimal FraisPort { get; set; }
+    public string Depot { get; set; } = "";
+    public string CommercialId { get; set; } = "";
     public int Sequence { get; set; }          // ordre de validation (chaînage des empreintes)
     public string ValideeLe { get; set; } = "";
     public List<Ligne> Lignes = new();
@@ -188,6 +206,18 @@ public class MvtStock
     public DateTime Date { get; set; } = DateTime.Today;
     public decimal Qte { get; set; }
     public string Motif { get; set; } = "";
+    public string Depot { get; set; } = "";
+}
+
+/// Commercial (vendeur) : clients affectés, ventes et commissions.
+public class Commercial
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Nom { get; set; } = "";
+    public string Tel { get; set; } = "";
+    public string Email { get; set; } = "";
+    public decimal Commission { get; set; }     // % du CA HT
+    public bool Actif { get; set; } = true;
 }
 
 public class OpCaisse

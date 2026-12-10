@@ -231,6 +231,39 @@ public static class Outils
         else Theme.Erreur(owner, "Anomalies détectées :\n\n" + string.Join("\n", err.Take(30)));
     }
 
+    /// Propositions de réapprovisionnement : cocher, ajuster les quantités, créer les commandes fournisseurs.
+    public static void Reappro(IWin32Window owner)
+    {
+        var props = Gc.Reappro();
+        using var f = new Form { Text = "Réapprovisionnement", Size = new Size(900, 520), StartPosition = FormStartPosition.CenterParent, Font = Theme.Police, ShowInTaskbar = false, MinimizeBox = false };
+        var g = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        Theme.Grid(g);
+        g.Columns.Add(new DataGridViewCheckBoxColumn { Name = "X", HeaderText = "", Width = 34 });
+        foreach (var c in new[] { Theme.Col("Art", "Article", 260, fill: true), Theme.Col("Four", "Fournisseur", 180), Theme.Col("St", "Stock", 70, true), Theme.Col("Ec", "En commande", 90, true), Theme.Col("Min", "Minimum", 70, true), Theme.Col("Max", "Maximum", 70, true) }) { c.ReadOnly = true; g.Columns.Add(c); }
+        var cq = Theme.Col("Q", "À commander", 100, true); cq.DefaultCellStyle.BackColor = Color.FromArgb(255, 250, 225); g.Columns.Add(cq);
+        foreach (DataGridViewColumn c in g.Columns) if (c.DefaultCellStyle.Format == "N2") c.DefaultCellStyle.Format = "";
+        foreach (var p in props) g.Rows.Add(p.Fournisseur != null, p.Article.Ref + " · " + p.Article.Designation, p.Fournisseur?.Nom ?? "(aucun fournisseur sur la fiche)", Gc.Q(p.Stock), Gc.Q(p.EnCommande), Gc.Q(p.Min), Gc.Q(p.Max), Gc.Q(p.AQuantite));
+        var info = new Label { Dock = DockStyle.Top, Height = 40, Padding = new Padding(10, 6, 10, 0), ForeColor = Color.DimGray, Text = props.Count == 0 ? "Aucun article sous son stock minimum (en tenant compte des commandes en cours)." : $"{props.Count} article(s) sous le stock minimum. Une commande sera créée par fournisseur ; la quantité proposée ramène le stock au maximum (ou à 2 × le minimum)." };
+        var bas = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8), BackColor = Color.FromArgb(226, 231, 238) };
+        var ok = new Button { Text = "Créer les commandes fournisseurs", AutoSize = true, Height = 30, BackColor = Theme.Bleu, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        var fermer = new Button { Text = "Fermer", AutoSize = true, Height = 30 };
+        fermer.Click += (s, e) => f.Close();
+        ok.Click += (s, e) =>
+        {
+            g.EndEdit();
+            var choix = new List<Gc.Proposition>();
+            for (int i = 0; i < props.Count; i++)
+                if (g.Rows[i].Cells["X"].Value is true) choix.Add(props[i] with { AQuantite = Theme.Dec(Convert.ToString(g.Rows[i].Cells["Q"].Value)) });
+            if (choix.Any(c => c.Fournisseur == null)) { Theme.Erreur(f, "Certains articles cochés n'ont pas de fournisseur : renseignez-le sur la fiche article."); return; }
+            var cmd = Gc.CreerCommandes(choix);
+            Theme.Info(f, cmd.Count == 0 ? "Aucune commande créée." : $"{cmd.Count} commande(s) fournisseur créée(s) :\n" + string.Join("\n", cmd.Select(c => $"{c.Numero} · {Gc.NomTiers(c)} · {Gc.M(Gc.Tot(c).TTC)}")));
+            if (cmd.Count > 0) f.Close();
+        };
+        bas.Controls.Add(fermer); bas.Controls.Add(ok);
+        f.Controls.Add(g); f.Controls.Add(info); f.Controls.Add(bas);
+        f.ShowDialog(owner);
+    }
+
     public static void GenererAbonnements(IWin32Window owner, bool silencieux = false)
     {
         var l = Gc.GenererAbonnements(DateTime.Today);

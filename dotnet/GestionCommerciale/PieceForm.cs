@@ -13,6 +13,10 @@ public class PieceForm : Form
     readonly ComboBox cEtat = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120 };
     readonly ComboBox cMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
     readonly bool verrou;
+    readonly TextBox tPort = new() { Width = 100, TextAlign = HorizontalAlignment.Right };
+    readonly ComboBox cDepot = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
+    readonly ComboBox cCom = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
+    List<Commercial> coms;
     readonly CheckBox chkStock = new() { Text = "Met à jour le stock", AutoSize = true };
     readonly CheckBox chkCash = new() { Text = "Payée en espèces", AutoSize = true, Checked = true };
     readonly DataGridView g = new() { Dock = DockStyle.Fill, AutoGenerateColumns = false };
@@ -81,6 +85,30 @@ public class PieceForm : Form
             cMode.Items.Add(""); cMode.Items.AddRange(Types.Modes);
             cMode.SelectedItem = Types.Modes.Contains(p.ModePaiement) ? p.ModePaiement : comptoir ? "Espèces" : "";
             head.Controls.Add(L("Mode de paiement"), 0, 2); head.Controls.Add(cMode, 1, 2);
+        }
+        if (p.Type != TypePiece.DF)
+        {
+            tPort.Text = p.FraisPort != 0 ? Gc.N2(p.FraisPort) : "";
+            head.Controls.Add(L("Frais de port HT"), 3, 2); head.Controls.Add(tPort, 4, 2);
+            tPort.Leave += (s, e) => { if (tPort.Text != "") tPort.Text = Gc.N2(Theme.Dec(tPort.Text)); Recalc(); };
+        }
+        if (Gc.MultiDepots && (i.Stock != 0 || p.Type is TypePiece.BC or TypePiece.CF))
+        {
+            cDepot.Items.AddRange(Gc.Depots());
+            cDepot.SelectedItem = Gc.NomDepot(p.Depot);
+            if (cDepot.SelectedIndex < 0) cDepot.SelectedIndex = 0;
+            var fd = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+            fd.Controls.Add(L("Dépôt")); fd.Controls.Add(cDepot);
+            head.Controls.Add(fd, 5, 1);
+        }
+        coms = Data.Commerciaux.Where(c => c.Actif || c.Id == p.CommercialId).OrderBy(c => c.Nom).ToList();
+        if (i.Vente && coms.Count > 0)
+        {
+            cCom.Items.Add("(aucun)"); cCom.Items.AddRange(coms.Select(c => (object)c.Nom).ToArray());
+            cCom.SelectedIndex = coms.FindIndex(c => c.Id == p.CommercialId) + 1;
+            var fc = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+            fc.Controls.Add(L("Commercial")); fc.Controls.Add(cCom);
+            head.Controls.Add(fc, 5, 2);
         }
         var opts = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
         if (i.Stock != 0) opts.Controls.Add(chkStock);
@@ -212,11 +240,12 @@ public class PieceForm : Form
             if (e.Control && e.KeyCode == Keys.P) { g.EndEdit(); if (verrou || Enregistrer()) { modifie = false; Theme.ExporterPdf(this, P.Numero, f => Pdf.Piece(P, f)); } e.Handled = true; }
             if (e.KeyCode == Keys.Escape && !g.IsCurrentCellInEditMode) Close();
         };
-        foreach (Control c in new Control[] { cTiers, dDate, dEch, tRef, cEtat, chkStock, tNotes, cMode }) { c.TextChanged += (s, e) => modifie = true; }
+        foreach (Control c in new Control[] { cTiers, dDate, dEch, tRef, cEtat, chkStock, tNotes, cMode, tPort, cDepot, cCom }) { c.TextChanged += (s, e) => modifie = true; }
         cTiers.SelectedIndexChanged += (s, e) =>
         {
             var t = TiersChoisi();
             if (t != null && i.Payable && neuf) dEch.Value = dDate.Value.AddDays(t.Delai > 0 ? t.Delai : Data.Societe.Delai);
+            if (t != null && neuf && i.Vente && coms.Count > 0 && t.CommercialId != "") cCom.SelectedIndex = coms.FindIndex(c => c.Id == t.CommercialId) + 1;
         };
         FormClosing += (s, e) =>
         {
@@ -310,7 +339,7 @@ public class PieceForm : Form
 
     void Recalc()
     {
-        var tmp = new Piece { Type = P.Type, Lignes = LireLignes() };
+        var tmp = new Piece { Type = P.Type, Lignes = LireLignes(), FraisPort = Theme.Dec(tPort.Text) };
         foreach (DataGridViewRow r in g.Rows)
         {
             if (r.IsNewRow) continue;
@@ -320,6 +349,7 @@ public class PieceForm : Form
         var t = Gc.Tot(tmp);
         var sb = new System.Text.StringBuilder();
         if (t.Remise != 0) sb.AppendLine($"Remises : {Gc.M(t.Remise)}");
+        if (tmp.FraisPort != 0) sb.AppendLine($"Frais de port : {Gc.M(tmp.FraisPort)}");
         sb.AppendLine($"Total HT : {Gc.M(t.HT)}");
         foreach (var kv in t.ParTaux) sb.AppendLine($"TVA {Gc.Q(kv.Key)} % : {Gc.M(Gc.R2(kv.Value.Tva))}");
         sb.AppendLine($"TOTAL TTC : {Gc.M(t.TTC)}");
@@ -346,10 +376,18 @@ public class PieceForm : Form
         if (P.Type == TypePiece.DV) P.Etat = cEtat.SelectedItem?.ToString() ?? "Brouillon";
         P.MvtStock = P.Info.Stock != 0 && chkStock.Checked;
         if (P.Info.Payable) P.ModePaiement = cMode.SelectedItem?.ToString() ?? "";
+        P.FraisPort = Gc.R2(Theme.Dec(tPort.Text));
+        if (cDepot.SelectedItem != null) P.Depot = cDepot.SelectedItem.ToString() == Gc.DepotPrincipal ? "" : cDepot.SelectedItem.ToString();
+        if (P.Info.Vente && coms.Count > 0) P.CommercialId = cCom.SelectedIndex > 0 ? coms[cCom.SelectedIndex - 1].Id : "";
         P.Lignes = lignes;
         var premier = string.IsNullOrEmpty(P.Numero);
         if (premier) P.Numero = Types.Facture(P.Type) ? Data.NextBrouillon() : Data.NextNumero(P.Type, P.Date);
         Data.Save(P);
+        if (premier && P.Type == TypePiece.FF)
+        {
+            var maj = Gc.MajPrixAchat(P);
+            if (maj.Count > 0) Theme.Info(this, $"Prix d'achat mis à jour ({Data.Societe.MethodePrixAchat.ToLowerInvariant()}) :\n" + string.Join("\n", maj.Take(15)));
+        }
         if (premier && comptoir)
         {
             if (chkCash.Checked && P.ModePaiement == "") { P.ModePaiement = "Espèces"; Data.Save(P, false); }

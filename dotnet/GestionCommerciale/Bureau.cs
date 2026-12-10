@@ -138,12 +138,18 @@ public class BureauForm : Form
         var r1c = Rang(v);
         T(r1c, "", "Acomptes", "facture", Violet, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.AC)));
         T(r1c, "", "Abonnements", "abonnement", Violet, Pt, () => main.Liste(Listes.Abonnements(main)));
+        var r1d = Rang(v);
+        T(r1d, "", "Retours clients", "camion", VertFonce, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.RT)));
+        T(r1d, "", "Commerciaux", "client", Bleu, Pt, () => main.Liste(Listes.Commerciaux(main)));
 
         var a = Rubrique("Achats");
         T(a, "Commander à un fournisseur", "Commandes fournisseurs", "commande", Brun, Gd, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.CF)));
         var r2 = Rang(a);
         T(r2, "", "Réceptions", "camion", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.BR)));
         T(r2, "", "Factures fourn.", "facture", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.FF)));
+        var r2c = Rang(a);
+        T(r2c, "", "Demandes de prix", "devis", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.DF)));
+        T(r2c, "", "Réappro.", "panier", Brun, Pt, () => Outils.Reappro(main));
         T(a, "Mes fournisseurs", "Fournisseurs", "fournisseur", Bleu, Gd, () => main.Liste(Listes.Tiers(main, false)));
         T(a, "Mes clients", "Clients", "clients", Bleu, Gd, () => main.Liste(Listes.Tiers(main, true)));
         var r2b = Rang(a);

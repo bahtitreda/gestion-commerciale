@@ -196,6 +196,25 @@ public static class Listes
         Couleur = r => r["Type"] as string == "Relance" ? Theme.Alerte : null
     };
 
+    public static ListSpec Commerciaux(IWin32Window owner) => new()
+    {
+        Cle = "commerciaux", Titre = "Commerciaux", Icone = "clients", Fill = "Nom", NouveauTexte = "Nouveau commercial", Somme = "CA HT de l'année",
+        Charger = () =>
+        {
+            var d = T(("Nom", S), ("Téléphone", S), ("E-mail", S), ("Clients", Q), ("Commission %", Q), ("CA HT de l'année", M), ("Commission", M), ("Actif", S));
+            var R = Gc.Etats(new DateTime(DateTime.Today.Year, 1, 1), DateTime.Today);
+            foreach (var c in Data.Commerciaux.OrderBy(c => c.Nom))
+            {
+                var x = R.ParCommercial.FirstOrDefault(v => v.Commercial == c.Nom);
+                d.Rows.Add(c.Id, c.Nom, c.Tel, c.Email, (double)Data.Tiers.Count(t => t.CommercialId == c.Id), (double)c.Commission, x.HT, x.Commission, c.Actif ? "Oui" : "Non");
+            }
+            return d;
+        },
+        Nouveau = () => Fiches.Commercial(owner, null),
+        Ouvrir = id => Fiches.Commercial(owner, Data.CommercialById(id)),
+        Couleur = r => r["Actif"] as string == "Non" ? Color.Gray : null
+    };
+
     public static ListSpec Abonnements(IWin32Window owner) => new()
     {
         Cle = "abonnements", Titre = "Abonnements (facturation récurrente)", Icone = "factures", Fill = "Libellé", NouveauTexte = "Nouvel abonnement", Somme = "Montant HT",
@@ -218,11 +237,11 @@ public static class Listes
         Cle = "articles", Titre = "Articles", Icone = "articles", Fill = "Désignation", NouveauTexte = "Nouvel article",
         Charger = () =>
         {
-            var d = T(("Référence", S), ("Désignation", S), ("Famille", S), ("Unité", S), ("Prix achat HT", M), ("Prix vente HT", M), ("TVA %", Q), ("Stock", Q), ("Stock mini", Q), ("Valeur stock", M), ("_alerte", typeof(bool)));
+            var d = T(("Référence", S), ("Désignation", S), ("Famille", S), ("Prix achat HT", M), ("Prix revient", M), ("Prix vente HT", M), ("Taux marque %", Q), ("TVA %", Q), ("Stock", Q), ("Stock mini", Q), ("Valeur stock", M), ("_alerte", typeof(bool)));
             foreach (var a in Data.Articles.OrderBy(x => x.Ref))
             {
                 var st = Gc.Stock(a);
-                d.Rows.Add(a.Id, a.Ref, a.Designation, a.Famille, a.Unite, a.PrixAchat, a.PrixVente, (double)a.Tva, a.EstService ? DBNull.Value : (double)st, a.EstService ? DBNull.Value : (double)a.StockMin, a.EstService ? 0m : Gc.R2(Math.Max(0, st) * a.PrixAchat), !a.EstService && st <= a.StockMin);
+                d.Rows.Add(a.Id, a.Ref, a.Designation, a.Famille, a.PrixAchat, Gc.R2(a.PrixRevient), a.PrixVente, (double)Gc.Marges(a).TauxMarque, (double)a.Tva, a.EstService ? DBNull.Value : (double)st, a.EstService ? DBNull.Value : (double)a.StockMin, a.EstService ? 0m : Gc.R2(Math.Max(0, st) * a.PrixRevient), !a.EstService && st <= a.StockMin);
             }
             return d;
         },
@@ -235,7 +254,7 @@ public static class Listes
             if (Data.Pieces.Any(p => p.Lignes.Any(l => l.ArticleId == id))) { Theme.Erreur(owner, "Cet article est utilisé dans des pièces : suppression impossible."); return; }
             if (Theme.Confirmer(owner, $"Supprimer l'article « {a.Designation} » ?")) { foreach (var m in Data.Mvts.Where(m => m.ArticleId == id).ToList()) Data.Delete(m); Data.Delete(a); }
         },
-        Extras = { ("Ajustement / inventaire…", "stock", id => Fiches.Mvt(owner)) },
+        Extras = { ("Ajustement / inventaire…", "stock", id => Fiches.Mvt(owner)), ("Réapprovisionnement…", "achats", id => Outils.Reappro(owner)) },
         Couleur = r => r["_alerte"] is true ? Theme.Alerte : null
     };
 
@@ -244,7 +263,7 @@ public static class Listes
         var i = type.I();
         var spec = new ListSpec
         {
-            Cle = "pieces-" + type, Titre = i.Pluriel, Icone = type switch { TypePiece.DV => "devis", TypePiece.FA or TypePiece.AV or TypePiece.AC => "factures", TypePiece.BL or TypePiece.BC => "bl", _ => "achats" },
+            Cle = "pieces-" + type, Titre = i.Pluriel, Icone = type switch { TypePiece.DV or TypePiece.DF => "devis", TypePiece.FA or TypePiece.AV or TypePiece.AC => "factures", TypePiece.BL or TypePiece.BC or TypePiece.RT => "bl", _ => "achats" },
             Fill = i.Vente ? "Client" : "Fournisseur", Somme = "Total TTC", NouveauTexte = "Nouveau" + (i.Feminin ? "elle " : " ") + i.Nom.ToLowerInvariant(),
             Charger = () =>
             {
@@ -314,14 +333,14 @@ public static class Listes
         Cle = "mvts", Titre = "Mouvements de stock", Icone = "stock", Fill = "Origine", NouveauTexte = "Ajustement / inventaire",
         Charger = () =>
         {
-            var d = T(("Date", D), ("Référence", S), ("Article", S), ("Origine", S), ("Quantité", Q));
-            foreach (var p in Data.Pieces.Where(p => p.MvtStock && p.Info.Stock != 0))
+            var d = T(("Date", D), ("Référence", S), ("Article", S), ("Origine", S), ("Dépôt", S), ("Quantité", Q));
+            foreach (var p in Data.Pieces.Where(p => p.MvtStock && p.Info.Stock != 0 && !p.Brouillon))
                 foreach (var l in p.Lignes.Where(l => l.ArticleId != ""))
                 {
                     var a = Data.ArticleById(l.ArticleId);
-                    d.Rows.Add("p:" + p.Id, p.Date, a?.Ref ?? "", a?.Designation ?? l.Designation, $"{p.Info.Nom} {p.Numero} · {Gc.NomTiers(p)}", (double)(p.Info.Stock * l.Qte));
+                    d.Rows.Add("p:" + p.Id, p.Date, a?.Ref ?? "", a?.Designation ?? l.Designation, $"{p.Info.Nom} {p.Numero} · {Gc.NomTiers(p)}", Gc.NomDepot(p.Depot), (double)(p.Info.Stock * l.Qte));
                 }
-            foreach (var m in Data.Mvts) { var a = Data.ArticleById(m.ArticleId); d.Rows.Add("m:" + m.Id, m.Date, a?.Ref ?? "", a?.Designation ?? "", m.Motif, (double)m.Qte); }
+            foreach (var m in Data.Mvts) { var a = Data.ArticleById(m.ArticleId); d.Rows.Add("m:" + m.Id, m.Date, a?.Ref ?? "", a?.Designation ?? "", m.Motif, Gc.NomDepot(m.Depot), (double)m.Qte); }
             d.DefaultView.Sort = "Date DESC";
             return d.DefaultView.ToTable();
         },

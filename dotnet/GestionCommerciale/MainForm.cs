@@ -37,7 +37,8 @@ public class MainForm : Form
             I("&Articles", () => Liste(Listes.Articles(this)), Keys.F3, "articles"),
             Sep(),
             I("&Prospects", () => Liste(Listes.Tiers(this, true, true)), Keys.None, "clients"),
-            I("&Journal des échanges clients", () => Liste(Listes.Echanges(this)), Keys.None, "clients"));
+            I("&Journal des échanges clients", () => Liste(Listes.Echanges(this)), Keys.None, "clients"),
+            I("Co&mmerciaux", () => Liste(Listes.Commerciaux(this)), Keys.None, "clients"));
         var ventes = M("&Ventes");
         foreach (var t in Types.Ventes) { var tt = t; ventes.DropDownItems.Add(I(tt.I().Pluriel, () => Liste(Listes.Pieces(this, tt)), tt == TypePiece.FA ? Keys.F6 : tt == TypePiece.DV ? Keys.F7 : Keys.None, Listes.Pieces(this, tt).Icone)); }
         ventes.DropDownItems.Add(Sep());
@@ -51,12 +52,15 @@ public class MainForm : Form
         var achats = M("&Achats");
         foreach (var t in Types.Achats) { var tt = t; achats.DropDownItems.Add(I(tt.I().Pluriel, () => Liste(Listes.Pieces(this, tt)), Keys.None, "achats")); }
         achats.DropDownItems.Add(Sep());
+        achats.DropDownItems.Add(I("Nouvelle demande de prix", () => PieceForm.Ouvrir(this, Gc.Nouvelle(TypePiece.DF))));
         achats.DropDownItems.Add(I("Nouvelle commande fournisseur", () => PieceForm.Ouvrir(this, Gc.Nouvelle(TypePiece.CF))));
+        achats.DropDownItems.Add(I("&Réapprovisionnement…", () => Outils.Reappro(this)));
         achats.DropDownItems.Add(I("Nouvelle facture fournisseur", () => PieceForm.Ouvrir(this, Gc.Nouvelle(TypePiece.FF))));
         M("&Stock",
             I("&Articles", () => Liste(Listes.Articles(this)), Keys.None, "articles"),
             I("&Mouvements de stock", () => Liste(Listes.Mouvements(this)), Keys.None, "stock"),
-            I("A&justement / inventaire…", () => Fiches.Mvt(this)));
+            I("A&justement / inventaire / transfert…", () => Fiches.Mvt(this)),
+            I("&Réapprovisionnement…", () => Outils.Reappro(this), Keys.None, "achats"));
         M("&Trésorerie",
             I("&Règlements", () => Liste(Listes.Reglements(this)), Keys.F9, "reglements"),
             I("&Encaisser un client…", () => Fiches.Reglement(this, null, true)),
@@ -124,7 +128,8 @@ public class MainForm : Form
             ("Fournisseurs", "fournisseur", () => Liste(Listes.Tiers(this, false)), "Fournisseurs"));
         Groupe("Articles",
             ("Liste des\narticles", "boite", () => Liste(Listes.Articles(this)), "Articles (F3)"),
-            ("Mouvements\nde stock", "mouvements", () => Liste(Listes.Mouvements(this)), "Mouvements de stock"));
+            ("Mouvements\nde stock", "mouvements", () => Liste(Listes.Mouvements(this)), "Mouvements de stock"),
+            ("Réappro-\nvisionner", "panier", () => Outils.Reappro(this), "Propositions de commandes fournisseurs"));
         Groupe("Facturation",
             ("Devis", "devis", () => Liste(Listes.Pieces(this, TypePiece.DV)), "Devis (F7)"),
             ("Factures", "facture", () => Liste(Listes.Pieces(this, TypePiece.FA)), "Factures (F6)"),

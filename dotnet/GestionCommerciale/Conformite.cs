@@ -43,6 +43,7 @@ public static partial class Gc
         sb.Append(p.Type).Append('|').Append(p.Numero).Append('|').Append(p.Date.ToString("yyyy-MM-dd", IC)).Append('|')
           .Append(p.TiersId).Append('|')
           .Append(t.HT.ToString("0.00", IC)).Append('|').Append(t.TVA.ToString("0.00", IC)).Append('|').Append(t.TTC.ToString("0.00", IC));
+        if (p.FraisPort != 0) sb.Append("|port:").Append(p.FraisPort.ToString("0.00", IC));
         foreach (var l in p.Lignes)
             sb.Append('|').Append(l.Designation).Append(';').Append(l.Qte.ToString("0.####", IC)).Append(';').Append(l.PU.ToString("0.####", IC))
               .Append(';').Append(l.Remise.ToString("0.####", IC)).Append(';').Append(l.Tva.ToString("0.####", IC));

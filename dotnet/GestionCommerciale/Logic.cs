@@ -37,6 +37,13 @@ public static partial class Gc
             t.ParTaux.TryGetValue(l.Tva, out var cur);
             t.ParTaux[l.Tva] = (cur.Base + ht, cur.Tva + tv);
         }
+        if (p.FraisPort != 0)
+        {
+            var tp = Data.Societe.TvaPort;
+            t.HT += p.FraisPort;
+            t.ParTaux.TryGetValue(tp, out var cp);
+            t.ParTaux[tp] = (cp.Base + p.FraisPort, cp.Tva + p.FraisPort * tp / 100m);
+        }
         t.HT = R2(t.HT); t.Remise = R2(t.Remise);
         t.TVA = R2(t.ParTaux.Values.Sum(v => R2(v.Tva)));
         t.TTC = t.HT + t.TVA;
@@ -67,15 +74,18 @@ public static partial class Gc
         return ("Validé" + (i.Feminin ? "e" : ""), Color.DimGray);
     }
 
-    public static decimal Stock(Article a)
+    /// Stock d'un article, tous dépôts confondus (depot = null) ou pour un dépôt.
+    public static decimal Stock(Article a, string depot = null)
     {
-        var s = a.StockInitial;
+        var d0 = DepotPrincipal;
+        bool Ok(string d) => depot == null || (string.IsNullOrEmpty(d) ? d0 : d) == depot;
+        var s = Ok("") ? a.StockInitial : 0;
         foreach (var p in Data.Pieces)
         {
-            if (!p.MvtStock || p.Info.Stock == 0 || p.Brouillon) continue;
+            if (!p.MvtStock || p.Info.Stock == 0 || p.Brouillon || !Ok(p.Depot)) continue;
             foreach (var l in p.Lignes) if (l.ArticleId == a.Id) s += p.Info.Stock * l.Qte;
         }
-        foreach (var m in Data.Mvts) if (m.ArticleId == a.Id) s += m.Qte;
+        foreach (var m in Data.Mvts) if (m.ArticleId == a.Id && Ok(m.Depot)) s += m.Qte;
         return s;
     }
 
@@ -107,7 +117,7 @@ public static partial class Gc
 
     public static Piece Nouvelle(TypePiece t, string tiersId = "")
     {
-        var p = new Piece { Type = t, Date = DateTime.Today, TiersId = tiersId ?? "", MvtStock = t.I().Stock != 0 };
+        var p = new Piece { Type = t, Date = DateTime.Today, TiersId = tiersId ?? "", MvtStock = t.I().Stock != 0, CommercialId = t.I().Vente ? Data.TiersById(tiersId)?.CommercialId ?? "" : "" };
         if (t.I().Payable)
         {
             var tiers = Data.TiersById(tiersId);
@@ -123,6 +133,8 @@ public static partial class Gc
         p.OrigineId = src.Id;
         p.Reference = src.Reference;
         p.Notes = src.Notes;
+        p.FraisPort = src.FraisPort; p.Depot = src.Depot;
+        if (src.CommercialId != "") p.CommercialId = src.CommercialId;
         p.Lignes = src.Lignes.Select(l => l.Clone()).ToList();
         if (dest == TypePiece.FA) p.Lignes.AddRange(Deductions(src));
         if (dest.I().Vente && src.Info.Payable) p.ModePaiement = src.ModePaiement;
@@ -190,6 +202,7 @@ public static partial class Gc
         public List<(string Client, int Nb, decimal HT, decimal TTC)> ParClient = new();
         public List<(string Article, decimal Qte, decimal HT, decimal Marge)> ParArticle = new();
         public List<(string Client, decimal[] Tranches)> Balance = new();
+        public List<(string Commercial, int Nb, decimal HT, decimal Marge, decimal Taux, decimal Commission)> ParCommercial = new();
     }
 
     public static Rapport Etats(DateTime du, DateTime au)
@@ -211,7 +224,7 @@ public static partial class Gc
                 var a = Data.ArticleById(l.ArticleId);
                 var k = a?.Id ?? l.Designation;
                 pa.TryGetValue(k, out var c);
-                var cout = Signe(p) * l.Qte * (a?.PrixAchat ?? 0);
+                var cout = Signe(p) * l.Qte * (a?.PrixRevient ?? 0);
                 R.Cout += cout;
                 pa[k] = (a?.Designation ?? l.Designation, c.Q + Signe(p) * l.Qte, c.HT + Signe(p) * l.HT, c.C + cout);
             }
@@ -228,6 +241,14 @@ public static partial class Gc
             arr[b] += re;
         }
         R.Balance = bal.Select(kv => (Data.TiersById(kv.Key)?.Nom ?? "—", kv.Value)).OrderByDescending(x => x.Value.Sum()).ToList();
+        R.ParCommercial = ventes.GroupBy(p => p.CommercialId ?? "").Select(g =>
+        {
+            var c = Data.CommercialById(g.Key);
+            var ht = R2(g.Sum(p => Signe(p) * Tot(p).HT));
+            var cout = g.Sum(p => Signe(p) * p.Lignes.Sum(l => l.Qte * (Data.ArticleById(l.ArticleId)?.PrixRevient ?? 0)));
+            var taux = c?.Commission ?? 0;
+            return (c?.Nom ?? "(sans commercial)", g.Count(), ht, R2(ht - cout), taux, R2(ht * taux / 100m));
+        }).OrderByDescending(x => x.Item3).ToList();
         R.CA = R2(R.CA); R.Achats = R2(R.Achats); R.Cout = R2(R.Cout);
         return R;
     }
@@ -240,10 +261,13 @@ public static partial class Gc
         {
             s.Nom = "Atlas Distribution SARL"; s.Adresse = "45 rue des Orangers"; s.Ville = "Casablanca"; s.Tel = "05 22 00 00 00";
             s.Email = "contact@exemple.ma"; s.ICE = "001234567000089"; s.RC = "123456"; s.IdFiscal = "4567890"; s.Patente = "34567812"; s.RIB = "011 780 0000123456789012 34"; s.PiedPage = "Merci de votre confiance. Paiement à 30 jours.";
+            if (s.Depots == "Principal") s.Depots = "Magasin;Entrepôt";
             Data.SaveSociete(s, false);
         }
+        var vend = new[] { new Commercial { Nom = "Karim Benali", Tel = "06 61 00 00 01", Commission = 3 }, new Commercial { Nom = "Salma Idrissi", Tel = "06 61 00 00 02", Commission = 2.5m } };
+        foreach (var v in vend) Data.Save(v, false);
         var cl = new[] { ("Café du Port", "Casablanca"), ("Hôtel Les Palmiers", "Marrakech"), ("Boulangerie Al Amal", "Rabat"), ("Épicerie Centrale", "Fès"), ("Restaurant La Corniche", "Tanger") }
-            .Select((x, i) => new Tiers { Client = true, Code = "C" + (Data.Clients.Count() + i + 1).ToString("0000"), Nom = x.Item1, Ville = x.Item2, Tel = $"06 00 00 0{i} 0{i}", Delai = 30, Adresse = $"{10 + i * 7} avenue Hassan II", ICE = $"00{2345678 + i * 1111}00000{i + 1}", CategorieTarif = i == 3 ? "Revendeur" : "" }).ToList();
+            .Select((x, i) => new Tiers { Client = true, Code = "C" + (Data.Clients.Count() + i + 1).ToString("0000"), Nom = x.Item1, Ville = x.Item2, Tel = $"06 00 00 0{i} 0{i}", Delai = 30, Adresse = $"{10 + i * 7} avenue Hassan II", ICE = $"00{2345678 + i * 1111}00000{i + 1}", CategorieTarif = i == 3 ? "Revendeur" : "", CommercialId = vend[i % 2].Id }).ToList();
         var fo = new[] { ("Grossiste Nord Import", "Tanger"), ("Emballages du Maghreb", "Casablanca"), ("Équipements Pro Cuisine", "Agadir") }
             .Select((x, i) => new Tiers { Client = false, Code = "F" + (Data.Fournisseurs.Count() + i + 1).ToString("0000"), Nom = x.Item1, Ville = x.Item2, Delai = 60 }).ToList();
         foreach (var t in cl.Concat(fo)) Data.Save(t, false);
@@ -254,7 +278,7 @@ public static partial class Gc
             ("Moulin à café","Équipement","U",1450,2290,20,16), ("Lait UHT 1 L","Épicerie","U",6.5m,9,7,1500), ("Bouteilles eau 1,5 L x6","Boissons","U",14,21,20,900), ("Maintenance machine (heure)","Service","h",0,350,20,0)
         };
         var n0 = Data.Articles.Count;
-        var ar = defs.Select((d, i) => new Article { Ref = "ART" + (n0 + i + 1).ToString("0000"), Designation = d.D, Famille = d.F, Unite = d.U, PrixAchat = d.PA, PrixVente = d.PV, Tva = d.T, StockInitial = d.S, StockMin = i == 5 ? 5 : Math.Round(d.S / 10), Nature = d.F == "Service" ? "Service" : "Produit", FournisseurId = fo[i % 3].Id }).ToList();
+        var ar = defs.Select((d, i) => new Article { Ref = "ART" + (n0 + i + 1).ToString("0000"), Designation = d.D, Famille = d.F, Unite = d.U, PrixAchat = d.PA, PrixVente = d.PV, Tva = d.T, StockInitial = d.S, StockMin = i == 5 ? 5 : Math.Round(d.S / 10), Nature = d.F == "Service" ? "Service" : "Produit", FournisseurId = fo[i % 3].Id, FraisApproche = d.F == "Équipement" ? 5 : 0, StockMax = d.F == "Service" ? 0 : d.S }).ToList();
         foreach (var a in ar) Data.Save(a, false);
         var rnd = new Random(7);
         Ligne L(int i, decimal q) => new() { ArticleId = ar[i].Id, Designation = ar[i].Designation, Qte = q, PU = ar[i].PrixVente, Tva = ar[i].Tva };
@@ -268,7 +292,7 @@ public static partial class Gc
                 var maxDay = k == 0 ? today.Day : DateTime.DaysInMonth(first.Year, first.Month);
                 var date = first.AddDays(rnd.Next(maxDay));
                 var c = cl[rnd.Next(5)];
-                var p = new Piece { Type = TypePiece.FA, Date = date, Echeance = date.AddDays(30), TiersId = c.Id, MvtStock = true, Lignes = { L(rnd.Next(5), 1 + rnd.Next(12)), L(5 + rnd.Next(5), 1 + rnd.Next(2)), L(7 + rnd.Next(2), 5 + rnd.Next(20)) } };
+                var p = new Piece { Type = TypePiece.FA, Date = date, Echeance = date.AddDays(30), TiersId = c.Id, MvtStock = true, CommercialId = c.CommercialId, ModePaiement = "Virement", Lignes = { L(rnd.Next(5), 1 + rnd.Next(12)), L(5 + rnd.Next(5), 1 + rnd.Next(2)), L(7 + rnd.Next(2), 5 + rnd.Next(20)) } };
                 p.Numero = Data.NextNumero(p.Type, p.Date);
                 Data.Save(p, false);
                 var age = (today - date).Days;
@@ -302,6 +326,7 @@ public static partial class Gc
         var ab = new Abonnement { TiersId = cl[1].Id, Libelle = "Contrat de maintenance machine", Periodicite = "Mensuelle", ProchaineDate = new DateTime(today.Year, today.Month, 1).AddMonths(1), Valider = true };
         ab.SetLignes(new List<Ligne> { new() { ArticleId = ar[9].Id, Designation = "Maintenance mensuelle machine à café", Qte = 2, PU = ar[9].PrixVente, Tva = ar[9].Tva } });
         Data.Save(ab, false);
+        if (Gc.MultiDepots) Gc.Transferer(ar[1], Gc.Depots()[0], Gc.Depots()[1], 100, today.AddDays(-4));
         Data.NotifyChanged();
     }
 }

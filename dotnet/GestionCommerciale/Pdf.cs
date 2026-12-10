@@ -89,6 +89,8 @@ public static class Pdf
         if (p.Echeance.HasValue && p.Info.Payable) infos.Add("Échéance : " + p.Echeance.Value.ToString("dd/MM/yyyy"));
         if (!string.IsNullOrWhiteSpace(p.Reference)) infos.Add("Réf. : " + p.Reference);
         if (p.Info.Payable && !string.IsNullOrWhiteSpace(p.ModePaiement)) infos.Add("Paiement : " + p.ModePaiement);
+        var com = Data.CommercialById(p.CommercialId);
+        if (p.Info.Vente && com != null) infos.Add("Commercial : " + com.Nom);
         var orig = Data.PieceById(p.OrigineId);
         if (p.Type == TypePiece.AV && orig != null) infos.Add("Sur facture " + orig.Numero);
         if (p.Type == TypePiece.AC && orig != null) infos.Add($"Sur {orig.Info.Nom.ToLowerInvariant()} {orig.Numero}");
@@ -126,6 +128,7 @@ public static class Pdf
             if (fort) { r.Format.Font.Bold = true; r.Format.Font.Size = 10.5; r.Cells[1].Shading.Color = Gris; r.Cells[2].Shading.Color = Gris; }
         }
         if (tot.Remise != 0) Tl("Remises", tot.Remise);
+        if (p.FraisPort != 0) Tl("Frais de port HT", p.FraisPort);
         Tl("Total HT", tot.HT);
         foreach (var kv in tot.ParTaux) Tl("TVA " + Gc.Q(kv.Key) + " %", Gc.R2(kv.Value.Tva));
         Tl("Total TTC", tot.TTC, true);

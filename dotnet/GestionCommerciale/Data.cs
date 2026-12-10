@@ -24,6 +24,7 @@ public static class Data
     public static List<Abonnement> Abonnements = new();
     public static List<PrixArticle> Prix = new();
     public static List<Echange> Echanges = new();
+    public static List<Commercial> Commerciaux = new();
     public static event Action Changed;
     public static void NotifyChanged() => Changed?.Invoke();
 
@@ -39,7 +40,7 @@ public static class Data
     {
         (typeof(Tiers), "tiers"), (typeof(Article), "articles"), (typeof(Piece), "pieces"), (typeof(Ligne), "lignes"),
         (typeof(Reglement), "reglements"), (typeof(MvtStock), "mvts"), (typeof(OpCaisse), "caisse"),
-        (typeof(Abonnement), "abonnements"), (typeof(PrixArticle), "prix"), (typeof(Echange), "echanges")
+        (typeof(Abonnement), "abonnements"), (typeof(PrixArticle), "prix"), (typeof(Echange), "echanges"), (typeof(Commercial), "commerciaux")
     };
     static bool Simple(Type t) { t = Nullable.GetUnderlyingType(t) ?? t; return t == typeof(string) || t == typeof(decimal) || t == typeof(int) || t == typeof(bool) || t == typeof(DateTime) || t.IsEnum; }
     static PropertyInfo[] Props(Type t) => t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite && p.CanRead && Simple(p.PropertyType)).ToArray();
@@ -184,6 +185,7 @@ public static class Data
         Abonnements = Load<Abonnement>("abonnements");
         Prix = Load<PrixArticle>("prix");
         Echanges = Load<Echange>("echanges");
+        Commerciaux = Load<Commercial>("commerciaux");
     }
 
     static void Upsert(object o, string table, SqliteTransaction tx)
@@ -230,6 +232,9 @@ public static class Data
     public static void Save(Abonnement a, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(a, "abonnements", tx); tx.Commit(); Replace(Abonnements, a, x => x.Id); if (notify) NotifyChanged(); }
     public static void Save(PrixArticle a, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(a, "prix", tx); tx.Commit(); Replace(Prix, a, x => x.Id); if (notify) NotifyChanged(); }
     public static void Save(Echange a, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(a, "echanges", tx); tx.Commit(); Replace(Echanges, a, x => x.Id); if (notify) NotifyChanged(); }
+    public static void Save(Commercial a, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(a, "commerciaux", tx); tx.Commit(); Replace(Commerciaux, a, x => x.Id); if (notify) NotifyChanged(); }
+    public static void Delete(Commercial a) { DeleteRow("commerciaux", a.Id); Commerciaux.Remove(a); NotifyChanged(); }
+    public static Commercial CommercialById(string id) => string.IsNullOrEmpty(id) ? null : Commerciaux.FirstOrDefault(c => c.Id == id);
     public static void Delete(Abonnement a) { DeleteRow("abonnements", a.Id); Abonnements.Remove(a); NotifyChanged(); }
     public static void Delete(PrixArticle a, bool notify = true) { DeleteRow("prix", a.Id); Prix.Remove(a); if (notify) NotifyChanged(); }
     public static void Delete(Echange a) { DeleteRow("echanges", a.Id); Echanges.Remove(a); NotifyChanged(); }

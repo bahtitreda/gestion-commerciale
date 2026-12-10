@@ -41,3 +41,12 @@ Pour compiler sur un PC Windows : installez le SDK .NET 10, puis
 - Factures d'acompte (déduites automatiquement de la facture finale), abonnements (facturation récurrente), prospects et journal des échanges, grilles tarifaires par client / catégorie / quantité, contrôle des factures fournisseurs (commande / réception), relances e-mail à 3 niveaux (SMTP, mot de passe chiffré DPAPI).
 - Liaison comptable : export des écritures (plan comptable marocain, journaux VT / AC / BQ / CA, comptes auxiliaires clients et fournisseurs) en CSV au format FEC, importable dans le logiciel `compta`.
 - Facture électronique : export XML UBL 2.1 (format annoncé par la DGI ; décret et spécifications non encore publiés, le fichier sera adapté).
+
+### Nouveautés 2.3
+
+- Bons de retour clients (remise en stock, puis avoir), demandes de prix fournisseurs (transformables en commandes).
+- Multi-dépôts (stock par dépôt, transferts), réapprovisionnement automatique (propositions et création des commandes fournisseurs par fournisseur, stock mini / maxi, quantités en commande).
+- Mise à jour automatique des prix d'achat à la saisie des factures fournisseurs (prix moyen pondéré ou dernier prix), frais d'approche, prix de revient, taux de marge / de marque, calcul du prix de vente.
+- Frais de port dans les pièces (TVA paramétrable, compte 7127 / 6142 en comptabilité, UBL).
+- Écarts de règlement (soldés en 6588 / 7588, journal OD).
+- Commerciaux : affectation des clients, commercial sur les pièces, ventes, marge et commissions par vendeur.

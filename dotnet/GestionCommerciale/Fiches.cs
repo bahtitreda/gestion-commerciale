@@ -22,6 +22,7 @@ public static class Fiches
             f.Nombre("plafond", "Plafond de crédit", t.Plafond); f.Nombre("remise", "Remise habituelle %", t.Remise);
             f.Liste("cat", "Catégorie tarifaire", new[] { "" }.Concat(Gc.Categories()), t.CategorieTarif);
             f.Liste("statut", "Statut", new[] { "Client", "Prospect" }, t.Prospect ? "Prospect" : "Client");
+            f.Liste("com", "Commercial", new[] { "" }.Concat(Data.Commerciaux.Where(c => c.Actif || c.Id == t.CommercialId).OrderBy(c => c.Nom).Select(c => c.Nom)), Data.CommercialById(t.CommercialId)?.Nom ?? "");
         }
         f.Memo("notes", "Notes", t.Notes);
         if (!neuf) f.Info("Solde actuel : " + Gc.M(Gc.Solde(t)));
@@ -37,7 +38,7 @@ public static class Fiches
         if (f.ShowDialog(owner) != DialogResult.OK) return false;
         t.Code = f.S("code"); t.Nom = f.S("nom"); t.Contact = f.S("contact"); t.Tel = f.S("tel"); t.Email = f.S("email"); t.Ville = f.S("ville");
         t.Adresse = f.S("adresse"); t.ICE = f.S("ice"); t.IdFiscal = f.S("if"); t.Delai = (int)f.D("delai"); t.Notes = f.S("notes");
-        if (client) { t.Plafond = f.D("plafond"); t.Remise = f.D("remise"); t.CategorieTarif = f.S("cat"); t.Prospect = f.S("statut") == "Prospect"; }
+        if (client) { t.Plafond = f.D("plafond"); t.Remise = f.D("remise"); t.CategorieTarif = f.S("cat"); t.Prospect = f.S("statut") == "Prospect"; t.CommercialId = Data.Commerciaux.FirstOrDefault(c => c.Nom == f.S("com"))?.Id ?? ""; }
         Data.Save(t);
         return true;
     }
@@ -60,9 +61,27 @@ public static class Fiches
         f.Texte("cb", "Code-barres", a.CodeBarre);
         f.Nombre("s0", "Stock initial", a.StockInitial);
         f.Nombre("smin", "Stock minimum", a.StockMin);
+        f.Nombre("smax", "Stock maximum", a.StockMax);
+        f.Nombre("frais", "Frais d'approche %", a.FraisApproche);
         var fours = Data.Fournisseurs.OrderBy(x => x.Nom).ToList();
         f.Liste("four", "Fournisseur", new[] { "" }.Concat(fours.Select(x => x.Nom)), Data.TiersById(a.FournisseurId)?.Nom ?? "");
-        if (!neuf) f.Info($"Stock actuel : {Gc.Q(Gc.Stock(a))} {a.Unite}    Marge unitaire : {Gc.M(a.PrixVente - a.PrixAchat)}    Tarifs spéciaux : {Data.Prix.Count(x => x.ArticleId == a.Id)}");
+        if (!neuf)
+        {
+            var mg = Gc.Marges(a);
+            f.Info($"Stock actuel : {Gc.Q(Gc.Stock(a))} {a.Unite}" + (Gc.MultiDepots ? " (" + string.Join(", ", Gc.Depots().Select(d => d + " : " + Gc.Q(Gc.Stock(a, d)))) + ")" : "") + $"    En commande : {Gc.Q(Gc.EnCommande(a))}");
+            f.Info($"Prix de revient : {Gc.M(a.PrixRevient)}    Marge : {Gc.M(mg.Marge)}    Taux de marge : {Gc.Q(mg.TauxMarge)} %    Taux de marque : {Gc.Q(mg.TauxMarque)} %    Tarifs spéciaux : {Data.Prix.Count(x => x.ArticleId == a.Id)}");
+        }
+        f.AjouterBouton("Calculer le prix de vente…", () =>
+        {
+            using var c = new FicheForm("Prix de vente à partir de la marge", 520, 1);
+            c.Liste("mode", "Calcul", new[] { "Taux de marge (sur prix de revient)", "Taux de marque (sur prix de vente)", "Coefficient multiplicateur" }, null);
+            c.Nombre("v", "Valeur", 30);
+            if (c.ShowDialog(f) != DialogResult.OK) return;
+            var pr = Math.Round(f.D("pa") * (1 + f.D("frais") / 100m), 4);
+            var v = c.D("v");
+            var pv = c.Idx("mode") switch { 0 => pr * (1 + v / 100m), 1 => v < 100 ? pr / (1 - v / 100m) : 0, _ => pr * v };
+            f.C("pv").Text = Gc.R2(pv).ToString("0.00");
+        });
         if (!neuf) f.AjouterBouton("Tarifs…", () => Tarifs(f, a));
         f.Valider = () =>
         {
@@ -72,7 +91,7 @@ public static class Fiches
         };
         if (f.ShowDialog(owner) != DialogResult.OK) return false;
         a.Ref = f.S("ref"); a.Nature = f.S("nature"); a.Designation = f.S("des"); a.Famille = f.S("famille"); a.Unite = f.S("unite");
-        a.PrixAchat = f.D("pa"); a.PrixVente = f.D("pv"); a.Tva = f.D("tva"); a.CodeBarre = f.S("cb"); a.StockInitial = f.D("s0"); a.StockMin = f.D("smin");
+        a.PrixAchat = f.D("pa"); a.PrixVente = f.D("pv"); a.Tva = f.D("tva"); a.CodeBarre = f.S("cb"); a.StockInitial = f.D("s0"); a.StockMin = f.D("smin"); a.StockMax = f.D("smax"); a.FraisApproche = f.D("frais");
         a.FournisseurId = f.Idx("four") > 0 ? fours[f.Idx("four") - 1].Id : "";
         Data.Save(a);
         return true;
@@ -91,7 +110,7 @@ public static class Fiches
         var cp = f.Liste("piece", "Facture réglée", Array.Empty<string>(), null);
         f.Date("date", "Date", r.Date);
         f.Nombre("montant", "Montant", r.Montant);
-        f.Liste("mode", "Mode", Types.Modes, r.Mode);
+        f.Liste("mode", "Mode", r.Mode == Gc.ModeEcart ? Types.Modes.Append(Gc.ModeEcart) : Types.Modes, r.Mode);
         f.Texte("ref", "Référence (chèque…)", r.Reference);
         List<Piece> ouvertes = new();
         void Remplir()
@@ -116,6 +135,13 @@ public static class Fiches
         r.PieceId = cp.SelectedIndex > 0 ? ouvertes[cp.SelectedIndex - 1].Id : "";
         r.Date = f.Dt("date"); r.Montant = f.D("montant"); r.Mode = f.S("mode"); r.Reference = f.S("ref");
         Data.Save(r);
+        var pr = Data.PieceById(r.PieceId);
+        if (pr != null && r.Mode != Gc.ModeEcart)
+        {
+            var reste = Gc.Reste(pr);
+            if (reste > 0.005m && reste <= Data.Societe.EcartMax && Theme.Confirmer(owner, $"Il reste {Gc.M(reste)} sur {pr.Numero}. Solder cet écart de règlement (passé en {(vente ? "charge" : "produit")} en comptabilité) ?"))
+                Gc.SolderEcart(pr);
+        }
         return true;
     }
 
@@ -141,22 +167,43 @@ public static class Fiches
     {
         var arts = Data.Articles.Where(a => !a.EstService).OrderBy(a => a.Ref).ToList();
         if (arts.Count == 0) { Theme.Erreur(owner, "Aucun article stocké."); return false; }
-        using var f = new FicheForm("Ajustement / inventaire de stock", 600, 1);
+        var multi = Gc.MultiDepots;
+        var deps = Gc.Depots();
+        using var f = new FicheForm(multi ? "Ajustement, inventaire ou transfert de stock" : "Ajustement / inventaire de stock", 600, 1);
         var ca = f.Liste("art", "Article", arts.Select(a => a.Ref + " · " + a.Designation), null);
         f.Date("date", "Date", DateTime.Today);
-        f.Liste("type", "Type", new[] { "Entrée (+)", "Sortie (−)", "Inventaire : quantité comptée" }, null);
+        var types = new List<string> { "Entrée (+)", "Sortie (−)", "Inventaire : quantité comptée" };
+        if (multi) types.Add("Transfert vers un autre dépôt");
+        var ct = f.Liste("type", "Type", types, null);
+        var cd = multi ? f.Liste("dep", "Dépôt", deps, deps[0]) : null;
+        var cv = multi ? f.Liste("vers", "Vers le dépôt", deps, deps.Length > 1 ? deps[1] : deps[0]) : null;
         f.Nombre("q", "Quantité", 0);
         f.Texte("motif", "Motif", "");
         var info = f.Info("");
-        void Maj() { if (ca.SelectedIndex >= 0) info.Text = "Stock actuel : " + Gc.Q(Gc.Stock(arts[ca.SelectedIndex])); }
-        ca.SelectedIndexChanged += (s, e) => Maj(); Maj();
+        string Dep() => multi ? f.S("dep") : null;
+        void Maj()
+        {
+            if (ca.SelectedIndex < 0) return;
+            var a = arts[ca.SelectedIndex];
+            info.Text = "Stock actuel : " + Gc.Q(Gc.Stock(a)) + (multi ? "   (" + string.Join(", ", deps.Select(d => d + " : " + Gc.Q(Gc.Stock(a, d)))) + ")" : "");
+            if (cv != null) cv.Enabled = ct.SelectedIndex == 3;
+        }
+        ca.SelectedIndexChanged += (s, e) => Maj(); ct.SelectedIndexChanged += (s, e) => Maj(); Maj();
+        f.Valider = () =>
+        {
+            if (ct.SelectedIndex == 3 && f.S("dep") == f.S("vers")) { Theme.Erreur(f, "Choisissez deux dépôts différents."); return false; }
+            if (ct.SelectedIndex == 3 && f.D("q") <= 0) { Theme.Erreur(f, "Indiquez la quantité à transférer."); return false; }
+            return true;
+        };
         if (f.ShowDialog(owner) != DialogResult.OK) return false;
-        var a = arts[ca.SelectedIndex];
+        var art = arts[ca.SelectedIndex];
         var q = f.D("q");
         var t = f.Idx("type");
+        if (t == 3) { Gc.Transferer(art, f.S("dep"), f.S("vers"), Math.Abs(q), f.Dt("date")); return true; }
         if (t == 1) q = -Math.Abs(q);
-        if (t == 2) q -= Gc.Stock(a);
-        Data.Save(new MvtStock { ArticleId = a.Id, Date = f.Dt("date"), Qte = q, Motif = f.S("motif") != "" ? f.S("motif") : t == 2 ? "Inventaire" : "Ajustement" });
+        if (t == 2) q -= Gc.Stock(art, multi ? Dep() : null);
+        var dep = multi && f.S("dep") != Gc.DepotPrincipal ? f.S("dep") : "";
+        Data.Save(new MvtStock { ArticleId = art.Id, Date = f.Dt("date"), Qte = q, Depot = dep, Motif = f.S("motif") != "" ? f.S("motif") : t == 2 ? "Inventaire" : "Ajustement" });
         return true;
     }
 
@@ -181,6 +228,10 @@ public static class Fiches
         f.Nombre("delai", "Délai paiement (j)", s.Delai);
         f.Nombre("fond", "Fond de caisse initial", s.FondCaisse);
         f.Texte("cats", "Catégories tarifaires (;)", s.Categories, true);
+        f.Texte("deps", "Dépôts (;)", s.Depots, true);
+        f.Nombre("tport", "TVA frais de port %", s.TvaPort);
+        f.Nombre("ecart", "Écart de règlement max", s.EcartMax);
+        f.Liste("mpa", "Mise à jour prix d'achat", new[] { "Prix moyen pondéré", "Dernier prix d'achat", "Aucune mise à jour" }, s.MethodePrixAchat);
         f.Memo("pied", "Pied de page", s.PiedPage);
         f.AjouterBouton("Comptabilité…", () => ParametresCompta(f));
         f.AjouterBouton("E-mail et relances…", () => ParametresEmail(f));
@@ -188,6 +239,7 @@ public static class Fiches
         s.Nom = f.S("nom"); s.Adresse = f.S("adresse"); s.Ville = f.S("ville"); s.Tel = f.S("tel"); s.Email = f.S("email"); s.ICE = f.S("ice");
         s.RC = f.S("rc"); s.IdFiscal = f.S("if"); s.Patente = f.S("pat"); s.CNSS = f.S("cnss"); s.RIB = f.S("rib");
         s.Devise = f.S("dev").ToUpperInvariant(); s.TauxTva = f.S("taux"); s.TvaDefaut = f.D("tva"); s.Delai = (int)f.D("delai"); s.FondCaisse = f.D("fond"); s.PiedPage = f.S("pied"); s.Categories = f.S("cats");
+        s.Depots = string.IsNullOrWhiteSpace(f.S("deps")) ? "Principal" : f.S("deps"); s.TvaPort = f.D("tport"); s.EcartMax = f.D("ecart"); s.MethodePrixAchat = f.S("mpa");
         Data.SaveSociete(s);
         return true;
     }
@@ -306,12 +358,16 @@ public static class Fiches
         f.Texte("tvc", "TVA facturée", s.CptTvaCollectee); f.Texte("tvd", "TVA récupérable", s.CptTvaDeductible);
         f.Texte("aco", "Acomptes clients", s.CptAcompteClient); f.Texte("bq", "Banque", s.CptBanque);
         f.Texte("ca", "Caisse", s.CptCaisse);
+        f.Texte("pv", "Port facturé", s.CptPortVente); f.Texte("pa", "Port sur achats", s.CptPortAchat);
+        f.Texte("ec", "Écarts (charges)", s.CptEcartCharge); f.Texte("ep", "Écarts (produits)", s.CptEcartProduit);
         f.Info("Journaux");
         f.Texte("jv", "Ventes", s.JnlVente); f.Texte("ja", "Achats", s.JnlAchat);
         f.Texte("jb", "Banque", s.JnlBanque); f.Texte("jc", "Caisse", s.JnlCaisse);
+        f.Texte("jo", "Opérations diverses", s.JnlOD);
         if (f.ShowDialog(owner) != DialogResult.OK) return false;
         s.CptClient = f.S("cli"); s.CptFournisseur = f.S("fou"); s.CptVente = f.S("vte"); s.CptVenteService = f.S("vts"); s.CptAchat = f.S("ach"); s.CptAchatService = f.S("acs");
         s.CptTvaCollectee = f.S("tvc"); s.CptTvaDeductible = f.S("tvd"); s.CptAcompteClient = f.S("aco"); s.CptBanque = f.S("bq"); s.CptCaisse = f.S("ca");
+        s.CptPortVente = f.S("pv"); s.CptPortAchat = f.S("pa"); s.CptEcartCharge = f.S("ec"); s.CptEcartProduit = f.S("ep"); s.JnlOD = f.S("jo").ToUpperInvariant();
         s.JnlVente = f.S("jv").ToUpperInvariant(); s.JnlAchat = f.S("ja").ToUpperInvariant(); s.JnlBanque = f.S("jb").ToUpperInvariant(); s.JnlCaisse = f.S("jc").ToUpperInvariant();
         Data.SaveSociete(s);
         return true;
@@ -353,6 +409,29 @@ public static class Fiches
         s.RelanceJours = f.S("jours"); s.RelanceAuto = f.Idx("auto") == 1;
         s.RelanceTexte1 = t1.Text.Replace("\r\n", "\n"); s.RelanceTexte2 = t2.Text.Replace("\r\n", "\n"); s.RelanceTexte3 = t3.Text.Replace("\r\n", "\n");
         Data.SaveSociete(s);
+        return true;
+    }
+
+    public static bool Commercial(IWin32Window owner, Commercial c)
+    {
+        var neuf = c == null;
+        c ??= new Commercial();
+        using var f = new FicheForm(neuf ? "Nouveau commercial" : "Commercial : " + c.Nom, 640);
+        f.Texte("nom", "Nom", c.Nom, true);
+        f.Texte("tel", "Téléphone", c.Tel); f.Texte("email", "E-mail", c.Email);
+        f.Nombre("com", "Commission % du CA HT", c.Commission);
+        f.Liste("actif", "Actif", new[] { "Oui", "Non" }, c.Actif ? "Oui" : "Non");
+        if (!neuf) f.Info($"{Data.Tiers.Count(t => t.CommercialId == c.Id)} client(s) affecté(s)");
+        f.Valider = () => { if (f.S("nom") == "") { Theme.Erreur(f, "Le nom est obligatoire."); return false; } return true; };
+        if (!neuf) f.AjouterBouton("Supprimer", () =>
+        {
+            if (Data.Tiers.Any(t => t.CommercialId == c.Id) || Data.Pieces.Any(p => p.CommercialId == c.Id)) { Theme.Erreur(f, "Ce commercial a des clients ou des pièces : passez-le plutôt en inactif."); return; }
+            if (Theme.Confirmer(f, "Supprimer ce commercial ?")) { Data.Delete(c); f.DialogResult = DialogResult.Abort; f.Close(); }
+        });
+        var res = f.ShowDialog(owner);
+        if (res != DialogResult.OK) return res == DialogResult.Abort;
+        c.Nom = f.S("nom"); c.Tel = f.S("tel"); c.Email = f.S("email"); c.Commission = f.D("com"); c.Actif = f.S("actif") == "Oui";
+        Data.Save(c);
         return true;
     }
 

@@ -34,6 +34,10 @@ public static class Compta
         if (compte == s.CptAcompteClient) return "Clients - avances et acomptes reçus";
         if (compte == s.CptBanque) return "Banque";
         if (compte == s.CptCaisse) return "Caisse";
+        if (compte == s.CptPortVente) return "Ventes et produits accessoires (port)";
+        if (compte == s.CptPortAchat) return "Transports sur achats";
+        if (compte == s.CptEcartCharge) return "Écarts de règlement (charges)";
+        if (compte == s.CptEcartProduit) return "Écarts de règlement (produits)";
         return "";
     }
 
@@ -72,6 +76,7 @@ public static class Compta
             else c = a != null && a.EstService ? s.CptAchatService : s.CptAchat;
             hc.TryGetValue(c, out var x); hc[c] = x + l.HT;
         }
+        if (p.FraisPort != 0) { var cp = v ? s.CptPortVente : s.CptPortAchat; hc.TryGetValue(cp, out var x0); hc[cp] = x0 + p.FraisPort; }
         // écart d'arrondi éventuel sur le HT
         var diff = tot.HT - hc.Values.Sum();
         if (diff != 0 && hc.Count > 0) { var k = hc.OrderByDescending(kv => Math.Abs(kv.Value)).First().Key; hc[k] += diff; }
@@ -96,8 +101,9 @@ public static class Compta
         var t = Data.TiersById(r.TiersId);
         var p = Data.PieceById(r.PieceId);
         var esp = r.Mode == "Espèces";
-        var tre = esp ? s.CptCaisse : s.CptBanque;
-        var jnl = esp ? s.JnlCaisse : s.JnlBanque;
+        var ecart = r.Mode == Gc.ModeEcart;
+        var tre = ecart ? (r.Vente ? s.CptEcartCharge : s.CptEcartProduit) : esp ? s.CptCaisse : s.CptBanque;
+        var jnl = ecart ? s.JnlOD : esp ? s.JnlCaisse : s.JnlBanque;
         var lib = (r.Vente ? "Règlement " : "Paiement ") + (t?.Nom ?? "") + (p != null ? " " + p.Numero : "") + (string.IsNullOrWhiteSpace(r.Reference) ? "" : " " + r.Reference);
         var piece = p?.Numero ?? (r.Reference != "" ? r.Reference : "REG");
         var m = Gc.R2(r.Montant);
@@ -136,7 +142,7 @@ public static class Compta
     static string Nom(string jnl)
     {
         var s = Data.Societe;
-        return jnl == s.JnlVente ? "Ventes" : jnl == s.JnlAchat ? "Achats" : jnl == s.JnlBanque ? "Banque" : jnl == s.JnlCaisse ? "Caisse" : jnl;
+        return jnl == s.JnlVente ? "Ventes" : jnl == s.JnlAchat ? "Achats" : jnl == s.JnlBanque ? "Banque" : jnl == s.JnlCaisse ? "Caisse" : jnl == s.JnlOD ? "Opérations diverses" : jnl;
     }
 
     /// Fichier CSV « ; » avec en-tête FEC : importable dans compta (Import > fichier d'écritures).
@@ -226,6 +232,9 @@ public static class Ubl
             root.Add(pm);
         }
         XElement Cat(decimal taux) => new(cac + "TaxCategory", new XElement(cbc + "ID", taux == 0 ? "Z" : "S"), new XElement(cbc + "Percent", taux.ToString("0.##", IC)), new XElement(cac + "TaxScheme", new XElement(cbc + "ID", "TVA")));
+        if (p.FraisPort != 0)
+            root.Add(new XElement(cac + "AllowanceCharge", new XElement(cbc + "ChargeIndicator", "true"), new XElement(cbc + "AllowanceChargeReason", "Frais de port"),
+                new XElement(cbc + "Amount", new XAttribute("currencyID", Gc.Dev), A(p.FraisPort)), Cat(Data.Societe.TvaPort)));
         var tax = new XElement(cac + "TaxTotal", new XElement(cbc + "TaxAmount", new XAttribute("currencyID", Gc.Dev), A(tot.TVA)));
         foreach (var kv in tot.ParTaux)
             tax.Add(new XElement(cac + "TaxSubtotal",
@@ -234,9 +243,10 @@ public static class Ubl
         root.Add(tax);
         var regle = Gc.Regle(p);
         root.Add(new XElement(cac + "LegalMonetaryTotal",
-            new XElement(cbc + "LineExtensionAmount", new XAttribute("currencyID", Gc.Dev), A(tot.HT)),
+            new XElement(cbc + "LineExtensionAmount", new XAttribute("currencyID", Gc.Dev), A(tot.HT - p.FraisPort)),
             new XElement(cbc + "TaxExclusiveAmount", new XAttribute("currencyID", Gc.Dev), A(tot.HT)),
             new XElement(cbc + "TaxInclusiveAmount", new XAttribute("currencyID", Gc.Dev), A(tot.TTC)),
+            p.FraisPort != 0 ? new XElement(cbc + "ChargeTotalAmount", new XAttribute("currencyID", Gc.Dev), A(p.FraisPort)) : null,
             regle > 0 ? new XElement(cbc + "PrepaidAmount", new XAttribute("currencyID", Gc.Dev), A(regle)) : null,
             new XElement(cbc + "PayableAmount", new XAttribute("currencyID", Gc.Dev), A(tot.TTC - regle))));
         int i = 0;

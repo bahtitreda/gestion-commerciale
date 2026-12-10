@@ -79,6 +79,8 @@ public static class SelfTest
             {
                 using var main = new MainForm { WindowState = FormWindowState.Normal, Size = new Size(1366, 800), StartPosition = FormStartPosition.Manual, Location = new Point(0, 0) };
                 main.Show(); Application.DoEvents();
+                main.Ouvrir("bureau", () => new BureauForm(main)); Application.DoEvents();
+                Shot(main, Path.Combine(outDir, "ecran-bureau.png"));
                 main.Ouvrir("accueil", () => new DashboardForm(main)); Application.DoEvents();
                 Shot(main, Path.Combine(outDir, "ecran-accueil.png"));
                 main.Liste(Listes.Pieces(main, TypePiece.FA)); Application.DoEvents();

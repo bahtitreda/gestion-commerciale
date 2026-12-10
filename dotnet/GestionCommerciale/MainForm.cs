@@ -58,7 +58,8 @@ public class MainForm : Form
             I("Entrée de caisse…", () => Fiches.OpCaisse(this, null, 1)),
             I("Sortie de caisse…", () => Fiches.OpCaisse(this, null, -1)));
         M("É&tats",
-            I("&Tableau de bord", () => Ouvrir("accueil", () => new DashboardForm(this)), Keys.F11, "accueil"),
+            I("&Accueil (bureau)", () => Ouvrir("bureau", () => new BureauForm(this)), Keys.Control | Keys.Home, "accueil"),
+            I("&Tableau de bord", () => Ouvrir("accueil", () => new DashboardForm(this)), Keys.F11, "etats"),
             I("&Statistiques et états", () => Ouvrir("etats", () => new EtatsForm()), Keys.F12, "etats"));
         var fen = M("Fe&nêtres",
             I("&Cascade", () => LayoutMdi(MdiLayout.Cascade)),
@@ -67,30 +68,60 @@ public class MainForm : Form
             I("&Fermer toutes les fenêtres", () => { foreach (var f in MdiChildren) f.Close(); }));
         menu.MdiWindowListItem = fen;
         M("&Aide",
-            I("&Raccourcis clavier", () => Theme.Info(this, "F2 Clients · F3 Articles · F6 Factures · F7 Devis · F8 Vente comptoir · F9 Règlements · F10 Caisse · F11 Tableau de bord · F12 États\n\nDans une liste : Inser nouveau · Entrée modifier · Suppr supprimer · Ctrl+F rechercher · F5 actualiser\n\nDans une pièce : F4 choisir un article · Ctrl+S enregistrer · Ctrl+P imprimer / PDF · Échap fermer")),
+            I("&Raccourcis clavier", Raccourcis),
             I("À &propos", () => Theme.Info(this, $"Gestion Commerciale {Application.ProductVersion.Split('+')[0]}\n\nBase de données : {Data.DbPath}")));
         MainMenuStrip = menu;
+        var rech = new ToolStripTextBox { Alignment = ToolStripItemAlignment.Right, Width = 220, BorderStyle = BorderStyle.FixedSingle, ToolTipText = "Recherche (client, article, numéro de pièce…) puis Entrée" };
+        rech.TextBox.PlaceholderText = "Recherche…";
+        rech.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Recherche.Ouvrir(this, rech.Text); } };
+        menu.Items.Add(rech);
 
-        // barre d'outils principale
-        var tb = new ToolStrip { ImageScalingSize = new Size(32, 32), GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 2, 6, 2), BackColor = Color.FromArgb(236, 240, 245), RenderMode = ToolStripRenderMode.System };
-        void Tb(string t, string ico, Action a, string tip) { tb.Items.Add(new ToolStripButton(t, Theme.Icone(ico, 32), (s, e) => a()) { TextImageRelation = TextImageRelation.ImageAboveText, ImageScaling = ToolStripItemImageScaling.None, ToolTipText = tip, Padding = new Padding(8, 0, 8, 0) }); }
-        Tb("Accueil", "accueil", () => Ouvrir("accueil", () => new DashboardForm(this)), "Tableau de bord (F11)");
-        tb.Items.Add(new ToolStripSeparator());
-        Tb("Clients", "clients", () => Liste(Listes.Tiers(this, true)), "Clients (F2)");
-        Tb("Articles", "articles", () => Liste(Listes.Articles(this)), "Articles (F3)");
-        tb.Items.Add(new ToolStripSeparator());
-        Tb("Devis", "devis", () => Liste(Listes.Pieces(this, TypePiece.DV)), "Devis (F7)");
-        Tb("Livraisons", "bl", () => Liste(Listes.Pieces(this, TypePiece.BL)), "Bons de livraison");
-        Tb("Factures", "factures", () => Liste(Listes.Pieces(this, TypePiece.FA)), "Factures (F6)");
-        Tb("Achats", "achats", () => Liste(Listes.Pieces(this, TypePiece.FF)), "Factures fournisseurs");
-        tb.Items.Add(new ToolStripSeparator());
-        Tb("Règlements", "reglements", () => Liste(Listes.Reglements(this)), "Règlements (F9)");
-        Tb("Caisse", "caisse", () => Liste(Listes.Caisse(this, VenteComptoir)), "Caisse (F10)");
-        Tb("Stock", "stock", () => Liste(Listes.Mouvements(this)), "Mouvements de stock");
-        Tb("États", "etats", () => Ouvrir("etats", () => new EtatsForm()), "Statistiques et états (F12)");
+        // ruban : icônes groupées par thème
+        var ruban = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 98, BackColor = Color.FromArgb(247, 248, 250), WrapContents = false, Padding = new Padding(4, 4, 4, 0), AutoScroll = false };
+        ruban.Paint += (s, e) => { using var pen = new Pen(Theme.Ligne); e.Graphics.DrawLine(pen, 0, ruban.Height - 1, ruban.Width, ruban.Height - 1); };
+        void Groupe(string titre, params (string t, string gl, Action a, string tip)[] btns)
+        {
+            var gp = new Panel { Height = 90, Margin = new Padding(0, 0, 2, 0), BackColor = Color.Transparent };
+            var flow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Location = new Point(2, 0), BackColor = Color.Transparent };
+            var tt = new ToolTip();
+            foreach (var (t, gl, a, tip) in btns)
+            {
+                var b = new Button { Text = t, Image = Glyphe.Dessiner(gl, 30, Color.FromArgb(52, 62, 78)), TextImageRelation = TextImageRelation.ImageAboveText, ImageAlign = ContentAlignment.TopCenter, TextAlign = ContentAlignment.BottomCenter, FlatStyle = FlatStyle.Flat, AutoSize = true, MinimumSize = new Size(62, 66), Font = new Font("Segoe UI", 8.5f), Margin = new Padding(1), Padding = new Padding(2, 4, 2, 2), Cursor = Cursors.Hand };
+                b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = Theme.BleuClair; b.FlatAppearance.MouseDownBackColor = Color.FromArgb(190, 210, 238);
+                b.Click += (s, e) => a();
+                if (tip != null) tt.SetToolTip(b, tip);
+                flow.Controls.Add(b);
+            }
+            var cap = new Label { Text = titre, Dock = DockStyle.Bottom, Height = 18, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gray, Font = new Font("Segoe UI", 7.5f) };
+            gp.Controls.Add(flow); gp.Controls.Add(cap);
+            gp.Width = flow.PreferredSize.Width + 8;
+            gp.Paint += (s, e) => { using var pen = new Pen(Color.FromArgb(214, 219, 226)); e.Graphics.DrawLine(pen, gp.Width - 1, 6, gp.Width - 1, gp.Height - 6); };
+            ruban.Controls.Add(gp);
+        }
+        Groupe("Mon bureau",
+            ("Accueil", "accueil", () => Ouvrir("bureau", () => new BureauForm(this)), "Bureau d'accueil"),
+            ("Tableau de bord", "tableau", () => Ouvrir("accueil", () => new DashboardForm(this)), "Tableau de bord (F11)"),
+            ("Réglages", "parametres", () => Fiches.Societe(this), "Paramètres de la société"));
+        Groupe("Tiers",
+            ("Clients", "client", () => Liste(Listes.Tiers(this, true)), "Clients (F2)"),
+            ("Fournisseurs", "fournisseur", () => Liste(Listes.Tiers(this, false)), "Fournisseurs"));
+        Groupe("Articles",
+            ("Liste des\narticles", "boite", () => Liste(Listes.Articles(this)), "Articles (F3)"),
+            ("Mouvements\nde stock", "mouvements", () => Liste(Listes.Mouvements(this)), "Mouvements de stock"));
+        Groupe("Facturation",
+            ("Devis", "devis", () => Liste(Listes.Pieces(this, TypePiece.DV)), "Devis (F7)"),
+            ("Factures", "facture", () => Liste(Listes.Pieces(this, TypePiece.FA)), "Factures (F6)"),
+            ("Livraisons", "camion", () => Liste(Listes.Pieces(this, TypePiece.BL)), "Bons de livraison"),
+            ("Pièces\nfournisseurs", "commande", () => Liste(Listes.Pieces(this, TypePiece.FF)), "Factures fournisseurs"));
+        Groupe("Trésorerie",
+            ("Règlements", "carte", () => Liste(Listes.Reglements(this)), "Règlements (F9)"),
+            ("Caisse", "caisse", () => Liste(Listes.Caisse(this, VenteComptoir)), "Caisse (F10)"));
+        Groupe("Sauvegarde", ("Sauvegarde", "sauvegarde", Sauvegarder, "Sauvegarder la base"));
+        Groupe("États", ("Statistiques", "graphe", () => Ouvrir("etats", () => new EtatsForm()), "Statistiques et états (F12)"));
+        Groupe("Aide", ("Aide", "aide", Raccourcis, "Raccourcis clavier"));
 
         // barre de navigation
-        var navPanel = new Panel { Dock = DockStyle.Left, Width = 215, BackColor = Theme.Nav };
+        var navPanel = new Panel { Dock = DockStyle.Left, Width = 215, BackColor = Theme.Nav, Visible = false };
         var navHead = new Label { Text = "Navigation", Dock = DockStyle.Top, Height = 30, Font = Theme.Gras, ForeColor = Color.White, BackColor = Color.FromArgb(52, 92, 150), Padding = new Padding(10, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft };
         var il = new ImageList { ImageSize = new Size(18, 18), ColorDepth = ColorDepth.Depth32Bit };
         foreach (var k in new[] { "accueil", "clients", "fournisseurs", "articles", "devis", "factures", "bl", "achats", "reglements", "caisse", "stock", "etats" }) il.Images.Add(k, Theme.Icone(k, 18));
@@ -133,19 +164,23 @@ public class MainForm : Form
         nav.NodeMouseClick += (s, e) => { if (e.Node.Tag is Action a) a(); else e.Node.Toggle(); };
         nav.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter && nav.SelectedNode?.Tag is Action a) { a(); e.Handled = true; } };
         navPanel.Controls.Add(nav); navPanel.Controls.Add(navHead);
-        var split = new Splitter { Dock = DockStyle.Left, Width = 4, BackColor = Theme.Ligne };
+        var split = new Splitter { Dock = DockStyle.Left, Width = 4, BackColor = Theme.Ligne, Visible = false };
+        var navItem = new ToolStripMenuItem("Barre de &navigation") { CheckOnClick = true, ShortcutKeys = Keys.Control | Keys.B };
+        navItem.CheckedChanged += (s, e) => { navPanel.Visible = split.Visible = navItem.Checked; };
+        fen.DropDownItems.Insert(0, new ToolStripSeparator());
+        fen.DropDownItems.Insert(0, navItem);
 
         var ss = new StatusStrip { BackColor = Color.FromArgb(225, 231, 240) };
         ss.Items.AddRange(new ToolStripItem[] { sSociete, new ToolStripSeparator(), sBase, sInfo, new ToolStripSeparator(), sDate });
 
-        Controls.Add(split); Controls.Add(navPanel); Controls.Add(tb); Controls.Add(menu); Controls.Add(ss);
+        Controls.Add(split); Controls.Add(navPanel); Controls.Add(ruban); Controls.Add(menu); Controls.Add(ss);
         foreach (Control c in Controls) if (c is MdiClient mc) mc.BackColor = Color.FromArgb(214, 221, 231);
 
         Data.Changed += MajStatut;
         MajStatut();
         Shown += (s, e) =>
         {
-            Ouvrir("accueil", () => new DashboardForm(this));
+            Ouvrir("bureau", () => new BureauForm(this));
             if (Data.Tiers.Count == 0 && Data.Articles.Count == 0 && Data.Pieces.Count == 0)
             {
                 var r = MessageBox.Show(this, "Bienvenue dans Gestion Commerciale.\n\nVotre base est vide. Voulez-vous charger des données de démonstration pour découvrir le logiciel ?\n\n(Oui : données d'exemple, que vous pourrez effacer ensuite dans Fichier.\nNon : renseigner d'abord votre société.)", "Bienvenue", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
@@ -155,13 +190,15 @@ public class MainForm : Form
         FormClosed += (s, e) => Data.Close();
     }
 
+    void Raccourcis() => Theme.Info(this, "F2 Clients · F3 Articles · F6 Factures · F7 Devis · F8 Vente comptoir · F9 Règlements · F10 Caisse · F11 Tableau de bord · F12 États · Ctrl+Origine Accueil · Ctrl+B barre de navigation\n\nDans une liste : Inser nouveau · Entrée modifier · Suppr supprimer · Ctrl+F rechercher · F5 actualiser\n\nDans une pièce : F4 choisir un article · Ctrl+S enregistrer · Ctrl+P imprimer / PDF · Échap fermer\n\nRecherche globale : zone « Recherche… » en haut à droite, puis Entrée.");
+
     void MajStatut()
     {
         Text = "Gestion Commerciale - " + Data.Societe.Nom;
         sSociete.Text = Data.Societe.Nom;
         sBase.Text = "Base : " + Data.DbPath;
         sInfo.Text = $"{Data.Clients.Count()} clients · {Data.Articles.Count} articles · {Data.Pieces.Count} pièces";
-        sDate.Text = DateTime.Today.ToString("dddd d MMMM yyyy");
+        sDate.Text = $"Exercice du 01/01/{DateTime.Today.Year} au 31/12/{DateTime.Today.Year}    {DateTime.Today:dd/MM/yyyy}";
     }
 
     public void Ouvrir(string cle, Func<Form> creer)

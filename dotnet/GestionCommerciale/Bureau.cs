@@ -40,6 +40,11 @@ public static class Glyphe
             case "sauvegarde": g.DrawRectangle(p, 13, 6, 22, 36); g.FillRectangle(b, 17, 32, 14, 6); g.DrawLine(p, 18, 12, 30, 12); g.DrawLine(p, 18, 18, 30, 18); break;
             case "aide": g.DrawEllipse(p, 5, 5, 38, 38); using (var f = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Pixel)) { var sz = g.MeasureString("?", f); g.DrawString("?", f, b, 24 - sz.Width / 2, 24 - sz.Height / 2); } break;
             case "accueil": g.DrawPolygon(p, new PointF[] { new(24, 6), new(43, 23), new(37, 23), new(37, 42), new(11, 42), new(11, 23), new(5, 23) }); g.DrawRectangle(p, 20, 30, 8, 12); break;
+            case "compta": g.DrawRectangle(p, 7, 6, 34, 36); g.DrawLine(p, 7, 15, 41, 15); g.DrawLine(p, 24, 15, 24, 42); for (int i = 0; i < 3; i++) { g.DrawLine(p, 11, 22 + i * 7, 20, 22 + i * 7); g.DrawLine(p, 28, 22 + i * 7, 37, 22 + i * 7); } break;
+            case "xml": g.DrawLines(p, new PointF[] { new(15, 13), new(5, 24), new(15, 35) }); g.DrawLines(p, new PointF[] { new(33, 13), new(43, 24), new(33, 35) }); g.DrawLine(p, 28, 9, 20, 39); break;
+            case "bouclier": g.DrawPolygon(p, new PointF[] { new(24, 4), new(41, 10), new(39, 27), new(24, 44), new(9, 27), new(7, 10) }); g.DrawLines(p, new PointF[] { new(16, 24), new(22, 30), new(33, 18) }); break;
+            case "prospect": g.FillEllipse(b, 10, 5, 16, 16); g.FillPie(b, 2, 23, 32, 36, 180, 180); g.DrawLine(new Pen(c, 4.5f), 38, 10, 38, 26); g.DrawLine(new Pen(c, 4.5f), 30, 18, 46, 18); break;
+            case "abonnement": g.DrawArc(p, 8, 8, 32, 32, 200, 250); g.DrawLines(p, new PointF[] { new(10, 9), new(10, 18), new(19, 18) }); g.DrawString("1", new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Pixel), b, 19, 14); break;
             case "mouvements": g.DrawLines(p, new PointF[] { new(6, 16), new(40, 16) }); g.DrawLines(p, new PointF[] { new(32, 8), new(40, 16), new(32, 24) }); g.DrawLines(p, new PointF[] { new(42, 33), new(8, 33) }); g.DrawLines(p, new PointF[] { new(16, 25), new(8, 33), new(16, 41) }); break;
         }
         return bmp;
@@ -130,6 +135,9 @@ public class BureauForm : Form
         var r1b = Rang(v);
         T(r1b, "", "Avoirs", "avoir", Violet, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.AV)));
         T(r1b, "", "Vente comptoir", "caisse", VertFonce, Pt, main.VenteComptoir);
+        var r1c = Rang(v);
+        T(r1c, "", "Acomptes", "facture", Violet, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.AC)));
+        T(r1c, "", "Abonnements", "abonnement", Violet, Pt, () => main.Liste(Listes.Abonnements(main)));
 
         var a = Rubrique("Achats");
         T(a, "Commander à un fournisseur", "Commandes fournisseurs", "commande", Brun, Gd, () => PieceForm.Ouvrir(main, Gc.Nouvelle(TypePiece.CF)));
@@ -138,6 +146,9 @@ public class BureauForm : Form
         T(r2, "", "Factures fourn.", "facture", Brun, Pt, () => main.Liste(Listes.Pieces(main, TypePiece.FF)));
         T(a, "Mes fournisseurs", "Fournisseurs", "fournisseur", Bleu, Gd, () => main.Liste(Listes.Tiers(main, false)));
         T(a, "Mes clients", "Clients", "clients", Bleu, Gd, () => main.Liste(Listes.Tiers(main, true)));
+        var r2b = Rang(a);
+        T(r2b, "", "Prospects", "prospect", Bleu, Pt, () => main.Liste(Listes.Tiers(main, true, true)));
+        T(r2b, "", "Échanges", "devis", Bleu, Pt, () => main.Liste(Listes.Echanges(main)));
 
         var s = Rubrique("Articles / Stock");
         T(s, "Consulter mes articles", "Articles", "boite", Orange, Gd, () => main.Liste(Listes.Articles(main)));
@@ -152,11 +163,15 @@ public class BureauForm : Form
         var rg = Rubrique("Règlements & Suivi");
         var r4 = Rang(rg);
         T(r4, "", "Règlements", "carte", Violet, Pt, () => main.Liste(Listes.Reglements(main)));
-        T(r4, "", "Relances", "relance", Violet, Pt, () => main.Ouvrir("accueil", () => new DashboardForm(main)));
+        T(r4, "", "Relances", "relance", Violet, Pt, () => main.Ouvrir("relances", () => new RelanceForm()));
         var r5 = Rang(rg);
         T(r5, "", "Statistiques", "graphe", Violet, Pt, () => main.Ouvrir("etats", () => new EtatsForm()));
         T(r5, "", "Tableau de bord", "tableau", Violet, Pt, () => main.Ouvrir("accueil", () => new DashboardForm(main)));
         T(rg, "Caisse du magasin", "Caisse", "caisse", VertFonce, Gd, () => main.Liste(Listes.Caisse(main, main.VenteComptoir)));
+        T(rg, "Exporter vers la comptabilité", "Comptabilité", "compta", Brun, Gd, () => Outils.ExportCompta(main));
+        var r6 = Rang(rg);
+        T(r6, "", "XML (UBL)", "xml", Brun, Pt, () => Outils.ExportUblLot(main));
+        T(r6, "", "Intégrité", "bouclier", Brun, Pt, () => Outils.Integrite(main));
         T(rg, "Paramètres de la société", "Paramètres", "parametres", Bleu, Gd, () => Fiches.Societe(main));
 
         Controls.Add(page);
@@ -169,10 +184,11 @@ public class BureauForm : Form
 
     void Resumer()
     {
-        var imp = Data.Pieces.Where(p => p.Type == TypePiece.FA && Gc.Reste(p) > 0.005m).ToList();
+        var imp = Data.Pieces.Where(p => p.Type is TypePiece.FA or TypePiece.AC && !p.Brouillon && Gc.Reste(p) > 0.005m).ToList();
         var ret = imp.Count(p => p.Echeance.HasValue && p.Echeance.Value < DateTime.Today);
         var alertes = Data.Articles.Count(x => !x.EstService && Gc.Stock(x) <= x.StockMin);
-        resume.Text = $"{DateTime.Today:dddd d MMMM yyyy}   ·   À encaisser : {Gc.M(imp.Sum(Gc.Reste))}   ·   {ret} facture(s) en retard   ·   {alertes} alerte(s) de stock   ·   Caisse : {Gc.M(Gc.SoldeCaisse())}";
+        var brouillons = Data.Pieces.Count(p => p.Brouillon);
+        resume.Text = $"{DateTime.Today:dddd d MMMM yyyy}   ·   À encaisser : {Gc.M(imp.Sum(Gc.Reste))}   ·   {ret} facture(s) en retard   ·   {alertes} alerte(s) de stock   ·   Caisse : {Gc.M(Gc.SoldeCaisse())}" + (brouillons > 0 ? $"   ·   {brouillons} facture(s) en brouillon à valider" : "");
     }
 }
 

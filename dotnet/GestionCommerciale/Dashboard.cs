@@ -73,13 +73,13 @@ public class DashboardForm : Form
     void Charger()
     {
         var today = DateTime.Today;
-        var ventes = Data.Pieces.Where(p => p.Type == TypePiece.FA || p.Type == TypePiece.AV).ToList();
+        var ventes = Data.Pieces.Where(p => (p.Type is TypePiece.FA or TypePiece.AV or TypePiece.AC) && !p.Brouillon).ToList();
         decimal Ca(Func<Piece, bool> f) => Gc.R2(ventes.Where(f).Sum(p => Gc.Signe(p) * Gc.Tot(p).HT));
         var debutMois = new DateTime(today.Year, today.Month, 1);
         var caMois = Ca(p => p.Date >= debutMois && p.Date <= today.AddDays(1));
         var caPrec = Ca(p => p.Date >= debutMois.AddMonths(-1) && p.Date < debutMois);
         var caAn = Ca(p => p.Date.Year == today.Year);
-        var impayees = Data.Pieces.Where(p => p.Type == TypePiece.FA && Gc.Reste(p) > 0.005m).ToList();
+        var impayees = Data.Pieces.Where(p => p.Type is TypePiece.FA or TypePiece.AC && !p.Brouillon && Gc.Reste(p) > 0.005m).ToList();
         var retards = impayees.Where(p => p.Echeance.HasValue && p.Echeance.Value < today).OrderBy(p => p.Echeance).ToList();
         var dette = Data.Pieces.Where(p => p.Type == TypePiece.FF).Sum(p => Math.Max(0, Gc.Reste(p)));
         var devis = Data.Pieces.Where(p => p.Type == TypePiece.DV && Gc.Enfants(p).Count == 0 && p.Etat != "Refusé").ToList();

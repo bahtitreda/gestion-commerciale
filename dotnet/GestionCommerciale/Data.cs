@@ -21,10 +21,15 @@ public static class Data
     public static List<Reglement> Reglements = new();
     public static List<MvtStock> Mvts = new();
     public static List<OpCaisse> Caisse = new();
+    public static List<Abonnement> Abonnements = new();
+    public static List<PrixArticle> Prix = new();
+    public static List<Echange> Echanges = new();
     public static event Action Changed;
     public static void NotifyChanged() => Changed?.Invoke();
 
-    public static IEnumerable<Tiers> Clients => Tiers.Where(t => t.Client);
+    public static IEnumerable<Tiers> Clients => Tiers.Where(t => t.Client && !t.Prospect);
+    public static IEnumerable<Tiers> Prospects => Tiers.Where(t => t.Client && t.Prospect);
+    public static IEnumerable<Tiers> ClientsEtProspects => Tiers.Where(t => t.Client);
     public static IEnumerable<Tiers> Fournisseurs => Tiers.Where(t => !t.Client);
     public static Tiers TiersById(string id) => Tiers.FirstOrDefault(t => t.Id == id);
     public static Article ArticleById(string id) => string.IsNullOrEmpty(id) ? null : Articles.FirstOrDefault(a => a.Id == id);
@@ -33,9 +38,11 @@ public static class Data
     static readonly (Type type, string table)[] Tables =
     {
         (typeof(Tiers), "tiers"), (typeof(Article), "articles"), (typeof(Piece), "pieces"), (typeof(Ligne), "lignes"),
-        (typeof(Reglement), "reglements"), (typeof(MvtStock), "mvts"), (typeof(OpCaisse), "caisse")
+        (typeof(Reglement), "reglements"), (typeof(MvtStock), "mvts"), (typeof(OpCaisse), "caisse"),
+        (typeof(Abonnement), "abonnements"), (typeof(PrixArticle), "prix"), (typeof(Echange), "echanges")
     };
-    static PropertyInfo[] Props(Type t) => t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite && p.CanRead).ToArray();
+    static bool Simple(Type t) { t = Nullable.GetUnderlyingType(t) ?? t; return t == typeof(string) || t == typeof(decimal) || t == typeof(int) || t == typeof(bool) || t == typeof(DateTime) || t.IsEnum; }
+    static PropertyInfo[] Props(Type t) => t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite && p.CanRead && Simple(p.PropertyType)).ToArray();
 
     public static void Open(string folder)
     {
@@ -174,6 +181,9 @@ public static class Data
         Reglements = Load<Reglement>("reglements");
         Mvts = Load<MvtStock>("mvts");
         Caisse = Load<OpCaisse>("caisse");
+        Abonnements = Load<Abonnement>("abonnements");
+        Prix = Load<PrixArticle>("prix");
+        Echanges = Load<Echange>("echanges");
     }
 
     static void Upsert(object o, string table, SqliteTransaction tx)
@@ -217,6 +227,12 @@ public static class Data
     public static void Save(Reglement r, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(r, "reglements", tx); tx.Commit(); Replace(Reglements, r, x => x.Id); if (notify) NotifyChanged(); }
     public static void Save(MvtStock m, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(m, "mvts", tx); tx.Commit(); Replace(Mvts, m, x => x.Id); if (notify) NotifyChanged(); }
     public static void Save(OpCaisse c, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(c, "caisse", tx); tx.Commit(); Replace(Caisse, c, x => x.Id); if (notify) NotifyChanged(); }
+    public static void Save(Abonnement a, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(a, "abonnements", tx); tx.Commit(); Replace(Abonnements, a, x => x.Id); if (notify) NotifyChanged(); }
+    public static void Save(PrixArticle a, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(a, "prix", tx); tx.Commit(); Replace(Prix, a, x => x.Id); if (notify) NotifyChanged(); }
+    public static void Save(Echange a, bool notify = true) { using var tx = cn.BeginTransaction(); Upsert(a, "echanges", tx); tx.Commit(); Replace(Echanges, a, x => x.Id); if (notify) NotifyChanged(); }
+    public static void Delete(Abonnement a) { DeleteRow("abonnements", a.Id); Abonnements.Remove(a); NotifyChanged(); }
+    public static void Delete(PrixArticle a, bool notify = true) { DeleteRow("prix", a.Id); Prix.Remove(a); if (notify) NotifyChanged(); }
+    public static void Delete(Echange a) { DeleteRow("echanges", a.Id); Echanges.Remove(a); NotifyChanged(); }
     public static void Save(Piece p, bool notify = true)
     {
         using var tx = cn.BeginTransaction();
@@ -254,6 +270,20 @@ public static class Data
         string num;
         do { n++; num = $"{t}-{date.Year}-{n:0000}"; } while (used.Contains(num));
         using (var cmd = new SqliteCommand("INSERT OR REPLACE INTO compteurs (cle, n) VALUES ($k, $n)", cn, tx)) { cmd.Parameters.AddWithValue("$k", key); cmd.Parameters.AddWithValue("$n", n); cmd.ExecuteNonQuery(); }
+        tx.Commit();
+        return num;
+    }
+
+    /// Numéro provisoire d'une facture non encore validée : PROV-00001
+    public static string NextBrouillon()
+    {
+        using var tx = cn.BeginTransaction();
+        long n;
+        using (var cmd = new SqliteCommand("SELECT n FROM compteurs WHERE cle='PROV'", cn, tx)) n = (cmd.ExecuteScalar() as long?) ?? 0;
+        var used = Pieces.Select(p => p.Numero).Where(x => x.StartsWith("PROV-")).ToHashSet();
+        string num;
+        do { n++; num = $"PROV-{n:00000}"; } while (used.Contains(num));
+        using (var cmd = new SqliteCommand("INSERT OR REPLACE INTO compteurs (cle, n) VALUES ('PROV', $n)", cn, tx)) { cmd.Parameters.AddWithValue("$n", n); cmd.ExecuteNonQuery(); }
         tx.Commit();
         return num;
     }

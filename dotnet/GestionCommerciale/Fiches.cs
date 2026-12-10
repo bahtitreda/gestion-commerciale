@@ -2,11 +2,11 @@ namespace GestionCommerciale;
 
 public static class Fiches
 {
-    public static bool Tiers(IWin32Window owner, Tiers t, bool client)
+    public static bool Tiers(IWin32Window owner, Tiers t, bool client, bool prospect = false)
     {
         var neuf = t == null;
-        t ??= new Tiers { Client = client, Code = (client ? "C" : "F") + (Data.Tiers.Count(x => x.Client == client) + 1).ToString("0000"), Delai = Data.Societe.Delai };
-        using var f = new FicheForm(neuf ? (client ? "Nouveau client" : "Nouveau fournisseur") : (client ? "Client : " : "Fournisseur : ") + t.Nom, 760);
+        t ??= new Tiers { Client = client, Prospect = prospect, Code = (client ? "C" : "F") + (Data.Tiers.Count(x => x.Client == client) + 1).ToString("0000"), Delai = Data.Societe.Delai };
+        using var f = new FicheForm(neuf ? (client ? (t.Prospect ? "Nouveau prospect" : "Nouveau client") : "Nouveau fournisseur") : (client ? (t.Prospect ? "Prospect : " : "Client : ") : "Fournisseur : ") + t.Nom, 760);
         f.Texte("code", "Code", t.Code);
         f.Texte("nom", "Nom / raison sociale", t.Nom);
         f.Texte("contact", "Contact", t.Contact);
@@ -14,23 +14,30 @@ public static class Fiches
         f.Texte("email", "E-mail", t.Email);
         f.Texte("ville", "Ville", t.Ville);
         f.Texte("adresse", "Adresse", t.Adresse, true);
-        f.Texte("ice", "ICE / SIRET", t.ICE);
+        f.Texte("ice", "ICE (15 chiffres)", t.ICE);
         f.Texte("if", "Identifiant fiscal", t.IdFiscal);
         f.Nombre("delai", "Délai paiement (j)", t.Delai);
-        if (client) { f.Nombre("plafond", "Plafond de crédit", t.Plafond); f.Nombre("remise", "Remise habituelle %", t.Remise); }
+        if (client)
+        {
+            f.Nombre("plafond", "Plafond de crédit", t.Plafond); f.Nombre("remise", "Remise habituelle %", t.Remise);
+            f.Liste("cat", "Catégorie tarifaire", new[] { "" }.Concat(Gc.Categories()), t.CategorieTarif);
+            f.Liste("statut", "Statut", new[] { "Client", "Prospect" }, t.Prospect ? "Prospect" : "Client");
+        }
         f.Memo("notes", "Notes", t.Notes);
         if (!neuf) f.Info("Solde actuel : " + Gc.M(Gc.Solde(t)));
+        if (!neuf && client) f.AjouterBouton("Échanges…", () => Outils.Dialogue(f, Listes.Echanges(f, t.Id)));
         if (!neuf) f.AjouterBouton("Relevé PDF", () => Theme.ExporterPdf(f, "Releve-" + Safe(t.Nom), file => Pdf.Releve(t, file)));
         f.Valider = () =>
         {
             if (f.S("nom") == "") { Theme.Erreur(f, "Le nom est obligatoire."); return false; }
+            if (f.S("ice") != "" && !Gc.IceValide(f.S("ice")) && !Theme.Confirmer(f, "L'ICE marocain comporte 15 chiffres. Enregistrer quand même ?")) return false;
             if (Data.Tiers.Any(x => x.Id != t.Id && x.Client == client && x.Code.Equals(f.S("code"), StringComparison.OrdinalIgnoreCase) && f.S("code") != "")) { Theme.Erreur(f, "Ce code existe déjà."); return false; }
             return true;
         };
         if (f.ShowDialog(owner) != DialogResult.OK) return false;
         t.Code = f.S("code"); t.Nom = f.S("nom"); t.Contact = f.S("contact"); t.Tel = f.S("tel"); t.Email = f.S("email"); t.Ville = f.S("ville");
         t.Adresse = f.S("adresse"); t.ICE = f.S("ice"); t.IdFiscal = f.S("if"); t.Delai = (int)f.D("delai"); t.Notes = f.S("notes");
-        if (client) { t.Plafond = f.D("plafond"); t.Remise = f.D("remise"); }
+        if (client) { t.Plafond = f.D("plafond"); t.Remise = f.D("remise"); t.CategorieTarif = f.S("cat"); t.Prospect = f.S("statut") == "Prospect"; }
         Data.Save(t);
         return true;
     }
@@ -55,7 +62,8 @@ public static class Fiches
         f.Nombre("smin", "Stock minimum", a.StockMin);
         var fours = Data.Fournisseurs.OrderBy(x => x.Nom).ToList();
         f.Liste("four", "Fournisseur", new[] { "" }.Concat(fours.Select(x => x.Nom)), Data.TiersById(a.FournisseurId)?.Nom ?? "");
-        if (!neuf) f.Info($"Stock actuel : {Gc.Q(Gc.Stock(a))} {a.Unite}    Marge unitaire : {Gc.M(a.PrixVente - a.PrixAchat)}");
+        if (!neuf) f.Info($"Stock actuel : {Gc.Q(Gc.Stock(a))} {a.Unite}    Marge unitaire : {Gc.M(a.PrixVente - a.PrixAchat)}    Tarifs spéciaux : {Data.Prix.Count(x => x.ArticleId == a.Id)}");
+        if (!neuf) f.AjouterBouton("Tarifs…", () => Tarifs(f, a));
         f.Valider = () =>
         {
             if (f.S("des") == "") { Theme.Erreur(f, "La désignation est obligatoire."); return false; }
@@ -76,7 +84,7 @@ public static class Fiches
         r ??= new Reglement { Vente = vente };
         if (piece != null) { r.TiersId = piece.TiersId; r.PieceId = piece.Id; r.Montant = Gc.Reste(piece); r.Vente = piece.Info.Vente; }
         vente = r.Vente;
-        var tiers = (vente ? Data.Clients : Data.Fournisseurs).OrderBy(t => t.Nom).ToList();
+        var tiers = (vente ? Data.ClientsEtProspects : Data.Fournisseurs).OrderBy(t => t.Nom).ToList();
         if (tiers.Count == 0) { Theme.Erreur(owner, vente ? "Créez d'abord un client." : "Créez d'abord un fournisseur."); return false; }
         using var f = new FicheForm(neuf ? (vente ? "Encaissement client" : "Paiement fournisseur") : "Règlement", 760);
         var ct = f.Liste("tiers", vente ? "Client" : "Fournisseur", tiers.Select(t => t.Nom), Data.TiersById(r.TiersId)?.Nom);
@@ -90,7 +98,7 @@ public static class Fiches
         {
             var t = ct.SelectedIndex >= 0 ? tiers[ct.SelectedIndex] : null;
             var type = vente ? TypePiece.FA : TypePiece.FF;
-            ouvertes = Data.Pieces.Where(p => p.Type == type && p.TiersId == t?.Id && (Gc.Reste(p) > 0.005m || p.Id == r.PieceId)).OrderBy(p => p.Date).ToList();
+            ouvertes = Data.Pieces.Where(p => (p.Type == type || (vente && p.Type == TypePiece.AC)) && !p.Brouillon && p.TiersId == t?.Id && (Gc.Reste(p) > 0.005m || p.Id == r.PieceId)).OrderBy(p => p.Date).ToList();
             cp.Items.Clear();
             cp.Items.Add("Acompte (sans facture)");
             foreach (var p in ouvertes) cp.Items.Add($"{p.Numero} du {p.Date:dd/MM/yyyy} · reste {Gc.M(Gc.Reste(p))}");
@@ -161,7 +169,7 @@ public static class Fiches
         f.Texte("ville", "Ville", s.Ville);
         f.Texte("tel", "Téléphone", s.Tel);
         f.Texte("email", "E-mail", s.Email);
-        f.Texte("ice", "ICE / SIRET", s.ICE);
+        f.Texte("ice", "ICE (15 chiffres)", s.ICE);
         f.Texte("rc", "RC", s.RC);
         f.Texte("if", "Identifiant fiscal", s.IdFiscal);
         f.Texte("pat", "Patente", s.Patente);
@@ -172,11 +180,178 @@ public static class Fiches
         f.Nombre("tva", "TVA par défaut %", s.TvaDefaut);
         f.Nombre("delai", "Délai paiement (j)", s.Delai);
         f.Nombre("fond", "Fond de caisse initial", s.FondCaisse);
+        f.Texte("cats", "Catégories tarifaires (;)", s.Categories, true);
         f.Memo("pied", "Pied de page", s.PiedPage);
+        f.AjouterBouton("Comptabilité…", () => ParametresCompta(f));
+        f.AjouterBouton("E-mail et relances…", () => ParametresEmail(f));
         if (f.ShowDialog(owner) != DialogResult.OK) return false;
         s.Nom = f.S("nom"); s.Adresse = f.S("adresse"); s.Ville = f.S("ville"); s.Tel = f.S("tel"); s.Email = f.S("email"); s.ICE = f.S("ice");
         s.RC = f.S("rc"); s.IdFiscal = f.S("if"); s.Patente = f.S("pat"); s.CNSS = f.S("cnss"); s.RIB = f.S("rib");
-        s.Devise = f.S("dev").ToUpperInvariant(); s.TauxTva = f.S("taux"); s.TvaDefaut = f.D("tva"); s.Delai = (int)f.D("delai"); s.FondCaisse = f.D("fond"); s.PiedPage = f.S("pied");
+        s.Devise = f.S("dev").ToUpperInvariant(); s.TauxTva = f.S("taux"); s.TvaDefaut = f.D("tva"); s.Delai = (int)f.D("delai"); s.FondCaisse = f.D("fond"); s.PiedPage = f.S("pied"); s.Categories = f.S("cats");
+        Data.SaveSociete(s);
+        return true;
+    }
+
+    // ---------- nouvelles fiches (v2.2) ----------
+
+    public static bool Echange(IWin32Window owner, Echange e, string tiersId)
+    {
+        var neuf = e == null;
+        e ??= new Echange { TiersId = tiersId ?? "" };
+        var tiers = Data.ClientsEtProspects.OrderBy(t => t.Nom).ToList();
+        if (tiers.Count == 0) { Theme.Erreur(owner, "Créez d'abord un client ou un prospect."); return false; }
+        using var f = new FicheForm(neuf ? "Nouvel échange" : "Échange", 700);
+        var ct = f.Liste("tiers", "Client / prospect", tiers.Select(t => t.Nom + (t.Prospect ? " (prospect)" : "")), null);
+        var i = tiers.FindIndex(t => t.Id == e.TiersId); if (i >= 0) ct.SelectedIndex = i;
+        f.Date("date", "Date", e.Date);
+        f.Liste("genre", "Type", Types.TypesEchange, e.Genre);
+        f.Texte("objet", "Objet", e.Objet, true);
+        f.Memo("notes", "Compte rendu", e.Notes);
+        var p = Data.PieceById(e.PieceId);
+        if (p != null) f.Info($"Pièce liée : {p.Info.Nom} {p.Numero}" + (e.Niveau > 0 ? $" · relance niveau {e.Niveau}" : ""));
+        if (!neuf) f.AjouterBouton("Supprimer", () => { if (Theme.Confirmer(f, "Supprimer cet échange ?")) { Data.Delete(e); f.DialogResult = DialogResult.Abort; f.Close(); } });
+        f.Valider = () => { if (ct.SelectedIndex < 0) { Theme.Erreur(f, "Choisissez le client."); return false; } return true; };
+        var res = f.ShowDialog(owner);
+        if (res != DialogResult.OK) return res == DialogResult.Abort;
+        e.TiersId = tiers[ct.SelectedIndex].Id; e.Date = f.Dt("date"); e.Genre = f.S("genre"); e.Objet = f.S("objet"); e.Notes = f.S("notes");
+        Data.Save(e);
+        return true;
+    }
+
+    public static bool Abonnement(IWin32Window owner, Abonnement a, Piece modele = null)
+    {
+        var neuf = a == null;
+        if (a == null)
+        {
+            if (modele == null) { Theme.Info(owner, "Pour créer un abonnement, ouvrez la facture ou le devis qui sert de modèle et cliquez sur « Abonnement… ».\nLes lignes de cette pièce seront facturées à chaque période."); return false; }
+            a = new Abonnement { TiersId = modele.TiersId, Libelle = string.Join(", ", modele.Lignes.Select(l => l.Designation).Take(2)), ProchaineDate = DateTime.Today.AddMonths(1) };
+            a.SetLignes(modele.Lignes.Where(l => l.AcompteId == "").Select(l => l.Clone()).ToList());
+        }
+        var tiers = Data.Clients.OrderBy(t => t.Nom).ToList();
+        if (tiers.Count == 0) { Theme.Erreur(owner, "Créez d'abord un client."); return false; }
+        using var f = new FicheForm(neuf ? "Nouvel abonnement" : "Abonnement : " + a.Libelle, 720);
+        var ct = f.Liste("tiers", "Client", tiers.Select(t => t.Nom), Data.TiersById(a.TiersId)?.Nom);
+        f.Texte("lib", "Libellé", a.Libelle, true);
+        f.Liste("per", "Périodicité", Types.Periodicites, a.Periodicite);
+        f.Date("next", "Prochaine facture", a.ProchaineDate);
+        var fin = f.Date("fin", "Fin (facultative)", a.DateFin ?? DateTime.Today.AddYears(1));
+        fin.ShowCheckBox = true; fin.Checked = a.DateFin.HasValue;
+        f.Liste("actif", "Actif", new[] { "Oui", "Non" }, a.Actif ? "Oui" : "Non");
+        f.Liste("val", "Factures créées", new[] { "Validées automatiquement", "En brouillon (à vérifier)" }, a.Valider ? "Validées automatiquement" : "En brouillon (à vérifier)");
+        var l = a.GetLignes();
+        var tmp = new Piece { Type = TypePiece.FA, Lignes = l };
+        f.Info($"{l.Count} ligne(s) facturée(s) à chaque période : {Gc.M(Gc.Tot(tmp).HT)} HT, {Gc.M(Gc.Tot(tmp).TTC)} TTC");
+        var nb = Data.Pieces.Count(p => p.AbonnementId == a.Id);
+        if (nb > 0) f.Info($"{nb} facture(s) déjà générée(s)");
+        if (!neuf) f.AjouterBouton("Supprimer", () => { if (Theme.Confirmer(f, "Supprimer cet abonnement ? Les factures déjà créées sont conservées.")) { Data.Delete(a); f.DialogResult = DialogResult.Abort; f.Close(); } });
+        var res = f.ShowDialog(owner);
+        if (res != DialogResult.OK) return res == DialogResult.Abort;
+        a.TiersId = tiers[ct.SelectedIndex].Id; a.Libelle = f.S("lib"); a.Periodicite = f.S("per"); a.ProchaineDate = f.Dt("next");
+        a.DateFin = fin.Checked ? fin.Value.Date : null; a.Actif = f.S("actif") == "Oui"; a.Valider = f.Idx("val") == 0;
+        Data.Save(a);
+        return true;
+    }
+
+    /// Grille tarifaire d'un article : prix par client ou par catégorie, avec paliers de quantité.
+    public static void Tarifs(IWin32Window owner, Article a)
+    {
+        using var f = new Form { Text = "Tarifs : " + a.Designation, Size = new Size(720, 440), StartPosition = FormStartPosition.CenterParent, Font = Theme.Police, ShowInTaskbar = false, MinimizeBox = false };
+        var g = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AutoGenerateColumns = false };
+        Theme.Grid(g);
+        g.Columns.Add(Theme.Col("Pour", "S'applique à", 260, fill: true)); g.Columns.Add(Theme.Col("Q", "À partir de (qté)", 120, true)); g.Columns.Add(Theme.Col("P", "Prix HT", 120, true));
+        var info = new Label { Dock = DockStyle.Top, Height = 44, Padding = new Padding(10, 6, 10, 0), ForeColor = Color.DimGray, Text = $"Prix de base (fiche article) : {Gc.M(a.PrixVente)}. Priorité : prix du client, puis prix de sa catégorie tarifaire, puis prix général par quantité, puis prix de base." };
+        var ts = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8), BackColor = Color.FromArgb(226, 231, 238) };
+        List<PrixArticle> l = new();
+        string Pour(PrixArticle p) => p.TiersId != "" ? "Client : " + (Data.TiersById(p.TiersId)?.Nom ?? "?") : p.Categorie != "" ? "Catégorie : " + p.Categorie : "Tous les clients";
+        void Rem()
+        {
+            l = Data.Prix.Where(x => x.ArticleId == a.Id).OrderBy(x => x.TiersId == "" ? 1 : 0).ThenBy(Pour).ThenBy(x => x.QteMin).ToList();
+            g.Rows.Clear(); foreach (var p in l) g.Rows.Add(Pour(p), p.QteMin, p.Prix);
+        }
+        void Edit(PrixArticle p)
+        {
+            var neuf = p == null; p ??= new PrixArticle { ArticleId = a.Id, Prix = a.PrixVente };
+            var clients = Data.Clients.OrderBy(t => t.Nom).ToList();
+            var choix = new List<string> { "Tous les clients" }; choix.AddRange(Gc.Categories().Select(c => "Catégorie : " + c)); choix.AddRange(clients.Select(c => "Client : " + c.Nom));
+            using var e = new FicheForm(neuf ? "Nouveau tarif" : "Tarif", 620, 1);
+            e.Liste("pour", "S'applique à", choix, Pour(p));
+            e.Nombre("q", "À partir de (qté)", p.QteMin);
+            e.Nombre("p", "Prix HT", p.Prix);
+            if (e.ShowDialog(f) != DialogResult.OK) return;
+            var i = e.Idx("pour"); var nc = Gc.Categories().Length;
+            p.TiersId = i > nc ? clients[i - nc - 1].Id : ""; p.Categorie = i >= 1 && i <= nc ? Gc.Categories()[i - 1] : "";
+            p.QteMin = Math.Max(1, e.D("q")); p.Prix = e.D("p");
+            Data.Save(p); Rem();
+        }
+        PrixArticle Cur() => g.CurrentRow != null && g.CurrentRow.Index < l.Count ? l[g.CurrentRow.Index] : null;
+        void B(string t, Action act) { var b = new Button { Text = t, AutoSize = true, Height = 30 }; b.Click += (s, e) => act(); ts.Controls.Add(b); }
+        B("Fermer", f.Close);
+        B("Supprimer", () => { var p = Cur(); if (p != null && Theme.Confirmer(f, "Supprimer ce tarif ?")) { Data.Delete(p); Rem(); } });
+        B("Modifier", () => { var p = Cur(); if (p != null) Edit(p); });
+        B("Ajouter", () => Edit(null));
+        g.CellDoubleClick += (s, e) => { var p = Cur(); if (p != null) Edit(p); };
+        f.Controls.Add(g); f.Controls.Add(info); f.Controls.Add(ts);
+        Rem();
+        f.ShowDialog(owner);
+    }
+
+    public static bool ParametresCompta(IWin32Window owner)
+    {
+        var s = Data.Societe;
+        using var f = new FicheForm("Paramètres comptables (plan comptable marocain)", 760);
+        f.Info("Comptes généraux");
+        f.Texte("cli", "Clients", s.CptClient); f.Texte("fou", "Fournisseurs", s.CptFournisseur);
+        f.Texte("vte", "Ventes marchandises", s.CptVente); f.Texte("vts", "Ventes services", s.CptVenteService);
+        f.Texte("ach", "Achats marchandises", s.CptAchat); f.Texte("acs", "Achats non stockés", s.CptAchatService);
+        f.Texte("tvc", "TVA facturée", s.CptTvaCollectee); f.Texte("tvd", "TVA récupérable", s.CptTvaDeductible);
+        f.Texte("aco", "Acomptes clients", s.CptAcompteClient); f.Texte("bq", "Banque", s.CptBanque);
+        f.Texte("ca", "Caisse", s.CptCaisse);
+        f.Info("Journaux");
+        f.Texte("jv", "Ventes", s.JnlVente); f.Texte("ja", "Achats", s.JnlAchat);
+        f.Texte("jb", "Banque", s.JnlBanque); f.Texte("jc", "Caisse", s.JnlCaisse);
+        if (f.ShowDialog(owner) != DialogResult.OK) return false;
+        s.CptClient = f.S("cli"); s.CptFournisseur = f.S("fou"); s.CptVente = f.S("vte"); s.CptVenteService = f.S("vts"); s.CptAchat = f.S("ach"); s.CptAchatService = f.S("acs");
+        s.CptTvaCollectee = f.S("tvc"); s.CptTvaDeductible = f.S("tvd"); s.CptAcompteClient = f.S("aco"); s.CptBanque = f.S("bq"); s.CptCaisse = f.S("ca");
+        s.JnlVente = f.S("jv").ToUpperInvariant(); s.JnlAchat = f.S("ja").ToUpperInvariant(); s.JnlBanque = f.S("jb").ToUpperInvariant(); s.JnlCaisse = f.S("jc").ToUpperInvariant();
+        Data.SaveSociete(s);
+        return true;
+    }
+
+    public static bool ParametresEmail(IWin32Window owner)
+    {
+        var s = Data.Societe;
+        static string Aff(string t) => (t ?? "").Replace("\\n", "\n").Replace("\r\n", "\n").Replace("\n", "\r\n");
+        using var f = new FicheForm("E-mail et relances", 820);
+        f.Info("Serveur d'envoi (SMTP) : demandez ces informations à votre hébergeur de messagerie");
+        f.Texte("srv", "Serveur SMTP", s.SmtpServeur); f.Nombre("port", "Port", s.SmtpPort);
+        f.Liste("ssl", "Connexion sécurisée", new[] { "Oui (SSL/TLS)", "Non" }, s.SmtpSsl ? "Oui (SSL/TLS)" : "Non");
+        f.Texte("exp", "Adresse d'envoi", s.EmailExpediteur != "" ? s.EmailExpediteur : s.Email);
+        f.Texte("user", "Identifiant", s.SmtpUtilisateur);
+        var pw = f.Texte("pw", "Mot de passe", Mail.Lire(s.SmtpMotDePasse)); pw.UseSystemPasswordChar = true;
+        f.Info("Relances");
+        f.Texte("jours", "Paliers (jours de retard)", s.RelanceJours);
+        f.Liste("auto", "Envoi automatique", new[] { "Non", "Oui, au démarrage du logiciel" }, s.RelanceAuto ? "Oui, au démarrage du logiciel" : "Non");
+        var t1 = f.Memo("t1", "Texte relance 1", Aff(s.RelanceTexte1)); var t2 = f.Memo("t2", "Texte relance 2", Aff(s.RelanceTexte2)); var t3 = f.Memo("t3", "Texte relance 3", Aff(s.RelanceTexte3));
+        foreach (var t in new[] { t1, t2, t3 }) t.Height = 80;
+        f.Info("Champs : {numero} {date} {montant} {echeance} {reste} {client} {societe}");
+        f.AjouterBouton("Envoyer un test", () =>
+        {
+            var old = (s.SmtpServeur, s.SmtpPort, s.SmtpSsl, s.EmailExpediteur, s.SmtpUtilisateur, s.SmtpMotDePasse);
+            try
+            {
+                s.SmtpServeur = f.S("srv"); s.SmtpPort = (int)f.D("port"); s.SmtpSsl = f.Idx("ssl") == 0; s.EmailExpediteur = f.S("exp"); s.SmtpUtilisateur = f.S("user"); s.SmtpMotDePasse = pw.Text;
+                Cursor.Current = Cursors.WaitCursor;
+                Mail.Envoyer(f.S("exp"), "Test Gestion Commerciale", "Ce message confirme que l'envoi d'e-mails fonctionne.");
+                Theme.Info(f, "Message de test envoyé à " + f.S("exp") + ".");
+            }
+            catch (Exception ex) { Theme.Erreur(f, "Échec de l'envoi : " + ex.Message); }
+            finally { (s.SmtpServeur, s.SmtpPort, s.SmtpSsl, s.EmailExpediteur, s.SmtpUtilisateur, s.SmtpMotDePasse) = old; Cursor.Current = Cursors.Default; }
+        });
+        if (f.ShowDialog(owner) != DialogResult.OK) return false;
+        s.SmtpServeur = f.S("srv"); s.SmtpPort = (int)f.D("port"); s.SmtpSsl = f.Idx("ssl") == 0; s.EmailExpediteur = f.S("exp"); s.SmtpUtilisateur = f.S("user");
+        s.SmtpMotDePasse = Mail.Proteger(pw.Text);
+        s.RelanceJours = f.S("jours"); s.RelanceAuto = f.Idx("auto") == 1;
+        s.RelanceTexte1 = t1.Text.Replace("\r\n", "\n"); s.RelanceTexte2 = t2.Text.Replace("\r\n", "\n"); s.RelanceTexte3 = t3.Text.Replace("\r\n", "\n");
         Data.SaveSociete(s);
         return true;
     }

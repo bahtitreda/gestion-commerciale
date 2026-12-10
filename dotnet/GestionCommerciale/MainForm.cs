@@ -20,6 +20,7 @@ public class MainForm : Form
 
         M("&Fichier",
             I("Paramètres de la &société…", () => Fiches.Societe(this)),
+            I("Paramètres &e-mail et relances…", () => Fiches.ParametresEmail(this)),
             Sep(),
             I("&Sauvegarder la base…", Sauvegarder),
             I("&Restaurer une sauvegarde…", Restaurer),
@@ -33,13 +34,20 @@ public class MainForm : Form
         M("&Listes",
             I("&Clients", () => Liste(Listes.Tiers(this, true)), Keys.F2, "clients"),
             I("&Fournisseurs", () => Liste(Listes.Tiers(this, false)), Keys.None, "fournisseurs"),
-            I("&Articles", () => Liste(Listes.Articles(this)), Keys.F3, "articles"));
+            I("&Articles", () => Liste(Listes.Articles(this)), Keys.F3, "articles"),
+            Sep(),
+            I("&Prospects", () => Liste(Listes.Tiers(this, true, true)), Keys.None, "clients"),
+            I("&Journal des échanges clients", () => Liste(Listes.Echanges(this)), Keys.None, "clients"));
         var ventes = M("&Ventes");
         foreach (var t in Types.Ventes) { var tt = t; ventes.DropDownItems.Add(I(tt.I().Pluriel, () => Liste(Listes.Pieces(this, tt)), tt == TypePiece.FA ? Keys.F6 : tt == TypePiece.DV ? Keys.F7 : Keys.None, Listes.Pieces(this, tt).Icone)); }
         ventes.DropDownItems.Add(Sep());
         ventes.DropDownItems.Add(I("Nouveau &devis", () => PieceForm.Ouvrir(this, Gc.Nouvelle(TypePiece.DV))));
         ventes.DropDownItems.Add(I("Nouvelle &facture", () => PieceForm.Ouvrir(this, Gc.Nouvelle(TypePiece.FA)), Keys.Control | Keys.F6));
         ventes.DropDownItems.Add(I("Vente &comptoir", VenteComptoir, Keys.F8, "caisse"));
+        ventes.DropDownItems.Add(Sep());
+        ventes.DropDownItems.Add(I("A&bonnements (facturation récurrente)", () => Liste(Listes.Abonnements(this)), Keys.None, "factures"));
+        ventes.DropDownItems.Add(I("&Générer les factures d'abonnement", () => Outils.GenererAbonnements(this)));
+        ventes.DropDownItems.Add(I("&Relances clients", () => Ouvrir("relances", () => new RelanceForm()), Keys.Control | Keys.R, "reglements"));
         var achats = M("&Achats");
         foreach (var t in Types.Achats) { var tt = t; achats.DropDownItems.Add(I(tt.I().Pluriel, () => Liste(Listes.Pieces(this, tt)), Keys.None, "achats")); }
         achats.DropDownItems.Add(Sep());
@@ -57,6 +65,13 @@ public class MainForm : Form
             I("&Caisse", () => Liste(Listes.Caisse(this, VenteComptoir)), Keys.F10, "caisse"),
             I("Entrée de caisse…", () => Fiches.OpCaisse(this, null, 1)),
             I("Sortie de caisse…", () => Fiches.OpCaisse(this, null, -1)));
+        M("&Comptabilité",
+            I("&Export des écritures vers la comptabilité…", () => Outils.ExportCompta(this), Keys.Control | Keys.E, "etats"),
+            I("Paramètres &comptables (comptes et journaux)…", () => Fiches.ParametresCompta(this)),
+            Sep(),
+            I("Facturation électronique : export &XML (UBL)…", () => Outils.ExportUblLot(this)),
+            I("Contrôle d'&intégrité des factures", () => Outils.Integrite(this)),
+            I("À propos de la facture électronique au &Maroc", () => Theme.Info(this, "Facturation conforme à l'article 145 du CGI :\n- numérotation continue attribuée à la validation (brouillons « PROV- » avant),\n- factures validées non modifiables ni supprimables (corrections par avoir),\n- mentions obligatoires contrôlées (ICE, IF, RC, patente, ICE du client, mode de paiement),\n- empreinte SHA-256 chaînée pour prouver l'intégrité.\n\nFacture électronique : la DGI a annoncé une plateforme nationale au format UBL (XML) avec signature et validation en temps réel. Le décret et les spécifications ne sont pas encore publiés ; l'export XML UBL 2.1 fourni ici sera adapté quand ils le seront.")));
         M("É&tats",
             I("&Accueil (bureau)", () => Ouvrir("bureau", () => new BureauForm(this)), Keys.Control | Keys.Home, "accueil"),
             I("&Tableau de bord", () => Ouvrir("accueil", () => new DashboardForm(this)), Keys.F11, "etats"),
@@ -104,6 +119,7 @@ public class MainForm : Form
             ("Réglages", "parametres", () => Fiches.Societe(this), "Paramètres de la société"));
         Groupe("Tiers",
             ("Clients", "client", () => Liste(Listes.Tiers(this, true)), "Clients (F2)"),
+            ("Prospects", "prospect", () => Liste(Listes.Tiers(this, true, true)), "Prospects"),
             ("Fournisseurs", "fournisseur", () => Liste(Listes.Tiers(this, false)), "Fournisseurs"));
         Groupe("Articles",
             ("Liste des\narticles", "boite", () => Liste(Listes.Articles(this)), "Articles (F3)"),
@@ -115,7 +131,12 @@ public class MainForm : Form
             ("Pièces\nfournisseurs", "commande", () => Liste(Listes.Pieces(this, TypePiece.FF)), "Factures fournisseurs"));
         Groupe("Trésorerie",
             ("Règlements", "carte", () => Liste(Listes.Reglements(this)), "Règlements (F9)"),
+            ("Relances", "relance", () => Ouvrir("relances", () => new RelanceForm()), "Relances clients (Ctrl+R)"),
             ("Caisse", "caisse", () => Liste(Listes.Caisse(this, VenteComptoir)), "Caisse (F10)"));
+        Groupe("Comptabilité",
+            ("Export\ncompta", "compta", () => Outils.ExportCompta(this), "Export des écritures vers la comptabilité (Ctrl+E)"),
+            ("XML\nUBL", "xml", () => Outils.ExportUblLot(this), "Facturation électronique : export XML (UBL)"),
+            ("Intégrité", "bouclier", () => Outils.Integrite(this), "Contrôle d'intégrité des factures validées"));
         Groupe("Sauvegarde", ("Sauvegarde", "sauvegarde", Sauvegarder, "Sauvegarder la base"));
         Groupe("États", ("Statistiques", "graphe", () => Ouvrir("etats", () => new EtatsForm()), "Statistiques et états (F12)"));
         Groupe("Aide", ("Aide", "aide", Raccourcis, "Raccourcis clavier"));
@@ -186,11 +207,23 @@ public class MainForm : Form
                 var r = MessageBox.Show(this, "Bienvenue dans Gestion Commerciale.\n\nVotre base est vide. Voulez-vous charger des données de démonstration pour découvrir le logiciel ?\n\n(Oui : données d'exemple, que vous pourrez effacer ensuite dans Fichier.\nNon : renseigner d'abord votre société.)", "Bienvenue", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
                 if (r == DialogResult.Yes) Gc.Demo(); else Fiches.Societe(this);
             }
+            try
+            {
+                Outils.GenererAbonnements(this, true);
+                if (Data.Societe.RelanceAuto && Mail.Configure)
+                {
+                    Cursor = Cursors.WaitCursor;
+                    var (n, err) = Mail.RelancesAuto();
+                    Cursor = Cursors.Default;
+                    if (n > 0 || err.Count > 0) Theme.Info(this, $"Relances automatiques : {n} e-mail(s) envoyé(s)." + (err.Count > 0 ? "\n\nNon envoyées :\n" + string.Join("\n", err.Take(10)) : ""));
+                }
+            }
+            catch (Exception ex) { Theme.Erreur(this, ex.Message); }
         };
         FormClosed += (s, e) => Data.Close();
     }
 
-    void Raccourcis() => Theme.Info(this, "F2 Clients · F3 Articles · F6 Factures · F7 Devis · F8 Vente comptoir · F9 Règlements · F10 Caisse · F11 Tableau de bord · F12 États · Ctrl+Origine Accueil · Ctrl+B barre de navigation\n\nDans une liste : Inser nouveau · Entrée modifier · Suppr supprimer · Ctrl+F rechercher · F5 actualiser\n\nDans une pièce : F4 choisir un article · Ctrl+S enregistrer · Ctrl+P imprimer / PDF · Échap fermer\n\nRecherche globale : zone « Recherche… » en haut à droite, puis Entrée.");
+    void Raccourcis() => Theme.Info(this, "F2 Clients · F3 Articles · F6 Factures · F7 Devis · F8 Vente comptoir · F9 Règlements · F10 Caisse · F11 Tableau de bord · F12 États · Ctrl+R Relances · Ctrl+E Export comptable · Ctrl+Origine Accueil · Ctrl+B barre de navigation\n\nDans une liste : Inser nouveau · Entrée modifier · Suppr supprimer · Ctrl+F rechercher · F5 actualiser\n\nDans une pièce : F4 choisir un article · Ctrl+S enregistrer · Ctrl+P imprimer / PDF · Échap fermer\n\nRecherche globale : zone « Recherche… » en haut à droite, puis Entrée.");
 
     void MajStatut()
     {

@@ -8,7 +8,7 @@ public class Totaux
     public SortedDictionary<decimal, (decimal Base, decimal Tva)> ParTaux = new();
 }
 
-public static class Gc
+public static partial class Gc
 {
     static readonly CultureInfo FR = new("fr-FR");
     public static string Dev => string.IsNullOrWhiteSpace(Data.Societe.Devise) ? "MAD" : Data.Societe.Devise;
@@ -52,6 +52,7 @@ public static class Gc
     public static (string Texte, Color Couleur) Statut(Piece p)
     {
         var i = p.Info;
+        if (p.Brouillon) return ("Brouillon", Color.Gray);
         if (i.Payable)
         {
             var ttc = Tot(p).TTC; var re = Reste(p);
@@ -60,7 +61,7 @@ public static class Gc
             if (re < ttc) return ("Partielle", Color.FromArgb(0, 100, 170));
             return ("Non payée", Color.FromArgb(120, 90, 0));
         }
-        if (Enfants(p).Count > 0) return ("Transformé" + (i.Feminin ? "e" : ""), Color.FromArgb(30, 120, 40));
+        if (Enfants(p).Any(x => x.Type != TypePiece.AC)) return ("Transformé" + (i.Feminin ? "e" : ""), Color.FromArgb(30, 120, 40));
         if (p.Type == TypePiece.DV) return (p.Etat, p.Etat == "Accepté" ? Color.FromArgb(30, 120, 40) : p.Etat == "Refusé" ? Color.FromArgb(190, 20, 40) : Color.DimGray);
         if (p.Type is TypePiece.BC or TypePiece.CF) return ("En cours", Color.FromArgb(0, 100, 170));
         return ("Validé" + (i.Feminin ? "e" : ""), Color.DimGray);
@@ -71,7 +72,7 @@ public static class Gc
         var s = a.StockInitial;
         foreach (var p in Data.Pieces)
         {
-            if (!p.MvtStock || p.Info.Stock == 0) continue;
+            if (!p.MvtStock || p.Info.Stock == 0 || p.Brouillon) continue;
             foreach (var l in p.Lignes) if (l.ArticleId == a.Id) s += p.Info.Stock * l.Qte;
         }
         foreach (var m in Data.Mvts) if (m.ArticleId == a.Id) s += m.Qte;
@@ -81,7 +82,7 @@ public static class Gc
     public static decimal Solde(Tiers t)
     {
         decimal b = 0;
-        foreach (var p in Data.Pieces.Where(p => p.TiersId == t.Id))
+        foreach (var p in Data.Pieces.Where(p => p.TiersId == t.Id && !p.Brouillon))
         {
             if (p.Info.Payable) b += Tot(p).TTC;
             if (p.Info.Avoir) b -= Tot(p).TTC;
@@ -123,6 +124,8 @@ public static class Gc
         p.Reference = src.Reference;
         p.Notes = src.Notes;
         p.Lignes = src.Lignes.Select(l => l.Clone()).ToList();
+        if (dest == TypePiece.FA) p.Lignes.AddRange(Deductions(src));
+        if (dest.I().Vente && src.Info.Payable) p.ModePaiement = src.ModePaiement;
         var chaine = new List<Piece>();
         for (var x = src; x != null && chaine.Count < 20; x = Data.PieceById(x.OrigineId)) chaine.Add(x);
         p.MvtStock = dest.I().Stock != 0 && !chaine.Any(c => c.MvtStock && c.Info.Stock == dest.I().Stock);
@@ -193,7 +196,7 @@ public static class Gc
     {
         var R = new Rapport();
         bool In(Piece p) => p.Date.Date >= du.Date && p.Date.Date <= au.Date;
-        var ventes = Data.Pieces.Where(p => (p.Type == TypePiece.FA || p.Type == TypePiece.AV) && In(p)).ToList();
+        var ventes = Data.Pieces.Where(p => (p.Type is TypePiece.FA or TypePiece.AV or TypePiece.AC) && !p.Brouillon && In(p)).ToList();
         var achats = Data.Pieces.Where(p => (p.Type == TypePiece.FF || p.Type == TypePiece.AF) && In(p)).ToList();
         void AddTva(SortedDictionary<decimal, (decimal B, decimal T)> d, Piece p)
         {
@@ -215,7 +218,7 @@ public static class Gc
         R.ParArticle = pa.Values.OrderByDescending(v => v.HT).Select(v => (v.N, v.Q, R2(v.HT), R2(v.HT - v.C))).ToList();
         R.ParClient = ventes.GroupBy(p => p.TiersId).Select(g => (Data.TiersById(g.Key)?.Nom ?? "—", g.Count(), R2(g.Sum(p => Signe(p) * Tot(p).HT)), R2(g.Sum(p => Signe(p) * Tot(p).TTC)))).OrderByDescending(x => x.Item3).ToList();
         var bal = new Dictionary<string, decimal[]>();
-        foreach (var p in Data.Pieces.Where(p => p.Type == TypePiece.FA))
+        foreach (var p in Data.Pieces.Where(p => p.Type is TypePiece.FA or TypePiece.AC && !p.Brouillon))
         {
             var re = Reste(p);
             if (re <= 0.005m) continue;
@@ -236,11 +239,11 @@ public static class Gc
         if (string.IsNullOrWhiteSpace(s.Nom) || s.Nom == "Mon entreprise")
         {
             s.Nom = "Atlas Distribution SARL"; s.Adresse = "45 rue des Orangers"; s.Ville = "Casablanca"; s.Tel = "05 22 00 00 00";
-            s.Email = "contact@exemple.ma"; s.ICE = "001234567000089"; s.RC = "123456"; s.IdFiscal = "4567890"; s.PiedPage = "Merci de votre confiance. Paiement à 30 jours.";
+            s.Email = "contact@exemple.ma"; s.ICE = "001234567000089"; s.RC = "123456"; s.IdFiscal = "4567890"; s.Patente = "34567812"; s.RIB = "011 780 0000123456789012 34"; s.PiedPage = "Merci de votre confiance. Paiement à 30 jours.";
             Data.SaveSociete(s, false);
         }
         var cl = new[] { ("Café du Port", "Casablanca"), ("Hôtel Les Palmiers", "Marrakech"), ("Boulangerie Al Amal", "Rabat"), ("Épicerie Centrale", "Fès"), ("Restaurant La Corniche", "Tanger") }
-            .Select((x, i) => new Tiers { Client = true, Code = "C" + (Data.Clients.Count() + i + 1).ToString("0000"), Nom = x.Item1, Ville = x.Item2, Tel = $"06 00 00 0{i} 0{i}", Delai = 30, Adresse = $"{10 + i * 7} avenue Hassan II" }).ToList();
+            .Select((x, i) => new Tiers { Client = true, Code = "C" + (Data.Clients.Count() + i + 1).ToString("0000"), Nom = x.Item1, Ville = x.Item2, Tel = $"06 00 00 0{i} 0{i}", Delai = 30, Adresse = $"{10 + i * 7} avenue Hassan II", ICE = $"00{2345678 + i * 1111}00000{i + 1}", CategorieTarif = i == 3 ? "Revendeur" : "" }).ToList();
         var fo = new[] { ("Grossiste Nord Import", "Tanger"), ("Emballages du Maghreb", "Casablanca"), ("Équipements Pro Cuisine", "Agadir") }
             .Select((x, i) => new Tiers { Client = false, Code = "F" + (Data.Fournisseurs.Count() + i + 1).ToString("0000"), Nom = x.Item1, Ville = x.Item2, Delai = 60 }).ToList();
         foreach (var t in cl.Concat(fo)) Data.Save(t, false);
@@ -288,6 +291,17 @@ public static class Gc
             if (k > 0) Data.Save(new Reglement { Date = date.AddDays(10), Vente = false, TiersId = fo[k].Id, PieceId = p.Id, Montant = Tot(p).TTC, Mode = "Virement", Reference = "VIR" + (1000 + k) }, false);
         }
         Data.Save(new OpCaisse { Date = today.AddDays(-3), Montant = -180, Libelle = "Achat fournitures de bureau" }, false);
+        // prospect, échanges, tarifs, abonnement
+        var pr = new Tiers { Client = true, Prospect = true, Code = "P0001", Nom = "Café Le Jardin", Ville = "Meknès", Tel = "06 11 22 33 44", Delai = 30 };
+        Data.Save(pr, false);
+        Data.Save(new Echange { TiersId = pr.Id, Date = today.AddDays(-6), Genre = "Visite", Objet = "Présentation de la gamme café", Notes = "Intéressé par la machine pro, rappeler la semaine prochaine." }, false);
+        Data.Save(new Echange { TiersId = cl[1].Id, Date = today.AddDays(-2), Genre = "Appel", Objet = "Commande de fin de mois", Notes = "Livraison souhaitée avant le 30." }, false);
+        Data.Save(new PrixArticle { ArticleId = ar[0].Id, Categorie = "Revendeur", QteMin = 1, Prix = 128 }, false);
+        Data.Save(new PrixArticle { ArticleId = ar[0].Id, Categorie = "Revendeur", QteMin = 20, Prix = 120 }, false);
+        Data.Save(new PrixArticle { ArticleId = ar[1].Id, TiersId = cl[0].Id, QteMin = 1, Prix = 41 }, false);
+        var ab = new Abonnement { TiersId = cl[1].Id, Libelle = "Contrat de maintenance machine", Periodicite = "Mensuelle", ProchaineDate = new DateTime(today.Year, today.Month, 1).AddMonths(1), Valider = true };
+        ab.SetLignes(new List<Ligne> { new() { ArticleId = ar[9].Id, Designation = "Maintenance mensuelle machine à café", Qte = 2, PU = ar[9].PrixVente, Tva = ar[9].Tva } });
+        Data.Save(ab, false);
         Data.NotifyChanged();
     }
 }

@@ -34,3 +34,10 @@ La compilation, l'auto-test (`GestionCommerciale.exe --selftest resultat.txt`) e
 
 Pour compiler sur un PC Windows : installez le SDK .NET 10, puis
 `dotnet publish dotnet/GestionCommerciale -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish`.
+
+### Nouveautés 2.2 (adaptation au Maroc)
+
+- Factures conformes à l'article 145 du CGI : brouillon `PROV-…`, numéro définitif continu à la validation, facture validée verrouillée (corrections par avoir), contrôle des mentions obligatoires (ICE, IF, RC, patente, ICE client, mode de paiement), empreinte SHA-256 chaînée et contrôle d'intégrité.
+- Factures d'acompte (déduites automatiquement de la facture finale), abonnements (facturation récurrente), prospects et journal des échanges, grilles tarifaires par client / catégorie / quantité, contrôle des factures fournisseurs (commande / réception), relances e-mail à 3 niveaux (SMTP, mot de passe chiffré DPAPI).
+- Liaison comptable : export des écritures (plan comptable marocain, journaux VT / AC / BQ / CA, comptes auxiliaires clients et fournisseurs) en CSV au format FEC, importable dans le logiciel `compta`.
+- Facture électronique : export XML UBL 2.1 (format annoncé par la DGI ; décret et spécifications non encore publiés, le fichier sera adapté).

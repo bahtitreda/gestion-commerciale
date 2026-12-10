@@ -141,17 +141,28 @@ public static class Listes
     }
     static readonly Type S = typeof(string), M = typeof(decimal), D = typeof(DateTime), Q = typeof(double);
 
-    public static ListSpec Tiers(IWin32Window owner, bool client) => new()
+    public static ListSpec Tiers(IWin32Window owner, bool client, bool prospects = false)
     {
-        Cle = client ? "clients" : "fournisseurs", Titre = client ? "Clients" : "Fournisseurs", Icone = client ? "clients" : "fournisseurs", Fill = "Nom", Somme = "Solde",
-        NouveauTexte = client ? "Nouveau client" : "Nouveau fournisseur",
+      var spec = new ListSpec
+      {
+        Cle = prospects ? "prospects" : client ? "clients" : "fournisseurs", Titre = prospects ? "Prospects" : client ? "Clients" : "Fournisseurs", Icone = client ? "clients" : "fournisseurs", Fill = "Nom", Somme = prospects ? null : "Solde",
+        NouveauTexte = prospects ? "Nouveau prospect" : client ? "Nouveau client" : "Nouveau fournisseur",
         Charger = () =>
         {
-            var d = T(("Code", S), ("Nom", S), ("Ville", S), ("Téléphone", S), ("E-mail", S), ("ICE", S), ("Solde", M));
-            foreach (var t in Data.Tiers.Where(x => x.Client == client).OrderBy(x => x.Nom)) d.Rows.Add(t.Id, t.Code, t.Nom, t.Ville, t.Tel, t.Email, t.ICE, Gc.Solde(t));
+            var d = prospects ? T(("Code", S), ("Nom", S), ("Ville", S), ("Téléphone", S), ("E-mail", S), ("Dernier échange", D), ("Devis", Q))
+                              : T(("Code", S), ("Nom", S), ("Ville", S), ("Téléphone", S), ("E-mail", S), ("ICE", S), ("Catégorie", S), ("Solde", M));
+            foreach (var t in Data.Tiers.Where(x => x.Client == client && (!client || x.Prospect == prospects)).OrderBy(x => x.Nom))
+            {
+                if (prospects)
+                {
+                    var der = Data.Echanges.Where(e => e.TiersId == t.Id).Select(e => (DateTime?)e.Date).Max();
+                    d.Rows.Add(t.Id, t.Code, t.Nom, t.Ville, t.Tel, t.Email, der.HasValue ? der.Value : DBNull.Value, (double)Data.Pieces.Count(p => p.TiersId == t.Id && p.Type == TypePiece.DV));
+                }
+                else d.Rows.Add(t.Id, t.Code, t.Nom, t.Ville, t.Tel, t.Email, t.ICE, t.CategorieTarif, Gc.Solde(t));
+            }
             return d;
         },
-        Nouveau = () => Fiches.Tiers(owner, null, client),
+        Nouveau = () => Fiches.Tiers(owner, null, client, prospects),
         Ouvrir = id => Fiches.Tiers(owner, Data.TiersById(id), client),
         Supprimer = id =>
         {
@@ -159,12 +170,47 @@ public static class Listes
             if (Data.Pieces.Any(p => p.TiersId == id) || Data.Reglements.Any(r => r.TiersId == id)) { Theme.Erreur(owner, "Ce tiers a des pièces ou des règlements : suppression impossible."); return; }
             if (Theme.Confirmer(owner, $"Supprimer « {t.Nom} » ?")) Data.Delete(t);
         },
-        Extras = {
-            ("Relevé PDF", "etats", id => { var t = Data.TiersById(id); if (t != null) Theme.ExporterPdf(owner, "Releve-" + Fiches.Safe(t.Nom), f => Pdf.Releve(t, f)); }),
-            (client ? "Nouveau devis" : "Nouvelle commande", client ? "devis" : "achats", id => PieceForm.Ouvrir(owner, Gc.Nouvelle(client ? TypePiece.DV : TypePiece.CF, id ?? ""))),
-            ("Nouvelle facture", "factures", id => PieceForm.Ouvrir(owner, Gc.Nouvelle(client ? TypePiece.FA : TypePiece.FF, id ?? ""))),
+        Couleur = r => !prospects && r["Solde"] is decimal d && d > 0.005m && client ? Theme.Alerte : null
+      };
+      if (!prospects) spec.Extras.Add(("Relevé PDF", "etats", id => { var t = Data.TiersById(id); if (t != null) Theme.ExporterPdf(owner, "Releve-" + Fiches.Safe(t.Nom), f => Pdf.Releve(t, f)); }));
+      spec.Extras.Add((client ? "Nouveau devis" : "Nouvelle commande", client ? "devis" : "achats", id => PieceForm.Ouvrir(owner, Gc.Nouvelle(client ? TypePiece.DV : TypePiece.CF, id ?? ""))));
+      if (!prospects) spec.Extras.Add(("Nouvelle facture", "factures", id => PieceForm.Ouvrir(owner, Gc.Nouvelle(client ? TypePiece.FA : TypePiece.FF, id ?? ""))));
+      if (client) spec.Extras.Add(("Échanges", "clients", id => { if (id != null) Outils.Dialogue(owner, Echanges(owner, id)); }));
+      if (prospects) spec.Extras.Add(("Convertir en client", "clients", id => { var t = Data.TiersById(id); if (t != null && Theme.Confirmer(owner, $"Passer « {t.Nom} » en client ?")) { t.Prospect = false; Data.Save(t); } }));
+      return spec;
+    }
+
+    public static ListSpec Echanges(IWin32Window owner, string tiersId = null) => new()
+    {
+        Cle = "echanges" + tiersId, Titre = tiersId == null ? "Journal des échanges clients" : "Échanges : " + Data.TiersById(tiersId)?.Nom, Icone = "clients", Fill = "Objet", NouveauTexte = "Nouvel échange",
+        Charger = () =>
+        {
+            var d = T(("Date", D), ("Client", S), ("Type", S), ("Objet", S), ("Pièce", S), ("Compte rendu", S));
+            foreach (var e in Data.Echanges.Where(e => tiersId == null || e.TiersId == tiersId).OrderByDescending(e => e.Date))
+                d.Rows.Add(e.Id, e.Date, Data.TiersById(e.TiersId)?.Nom ?? "—", e.Genre, e.Objet, Data.PieceById(e.PieceId)?.Numero ?? "", (e.Notes ?? "").Replace("\n", " "));
+            return d;
         },
-        Couleur = r => r["Solde"] is decimal d && d > 0.005m && client ? Theme.Alerte : null
+        Nouveau = () => Fiches.Echange(owner, null, tiersId),
+        Ouvrir = id => Fiches.Echange(owner, Data.Echanges.FirstOrDefault(e => e.Id == id), tiersId),
+        Supprimer = id => { var e = Data.Echanges.FirstOrDefault(x => x.Id == id); if (e != null && Theme.Confirmer(owner, "Supprimer cet échange ?")) Data.Delete(e); },
+        Couleur = r => r["Type"] as string == "Relance" ? Theme.Alerte : null
+    };
+
+    public static ListSpec Abonnements(IWin32Window owner) => new()
+    {
+        Cle = "abonnements", Titre = "Abonnements (facturation récurrente)", Icone = "factures", Fill = "Libellé", NouveauTexte = "Nouvel abonnement", Somme = "Montant HT",
+        Charger = () =>
+        {
+            var d = T(("Client", S), ("Libellé", S), ("Périodicité", S), ("Prochaine facture", D), ("Fin", D), ("Montant HT", M), ("Factures", Q), ("Actif", S));
+            foreach (var a in Data.Abonnements.OrderBy(a => a.ProchaineDate))
+                d.Rows.Add(a.Id, Data.TiersById(a.TiersId)?.Nom ?? "—", a.Libelle, a.Periodicite, a.ProchaineDate, a.DateFin.HasValue ? a.DateFin.Value : DBNull.Value, Gc.Tot(new Piece { Lignes = a.GetLignes() }).HT, (double)Data.Pieces.Count(p => p.AbonnementId == a.Id), a.Actif ? "Oui" : "Non");
+            return d;
+        },
+        Nouveau = () => Fiches.Abonnement(owner, null),
+        Ouvrir = id => Fiches.Abonnement(owner, Data.Abonnements.FirstOrDefault(a => a.Id == id)),
+        Supprimer = id => { var a = Data.Abonnements.FirstOrDefault(x => x.Id == id); if (a != null && Theme.Confirmer(owner, "Supprimer cet abonnement ? Les factures déjà créées sont conservées.")) Data.Delete(a); },
+        Extras = { ("Générer les factures échues", "factures", id => Outils.GenererAbonnements(owner)) },
+        Couleur = r => r["Actif"] as string == "Non" ? (Color?)Color.Gray : r["Prochaine facture"] is DateTime dt && dt <= DateTime.Today ? Theme.Alerte : null
     };
 
     public static ListSpec Articles(IWin32Window owner) => new()
@@ -198,19 +244,21 @@ public static class Listes
         var i = type.I();
         var spec = new ListSpec
         {
-            Cle = "pieces-" + type, Titre = i.Pluriel, Icone = type switch { TypePiece.DV => "devis", TypePiece.FA or TypePiece.AV => "factures", TypePiece.BL or TypePiece.BC => "bl", _ => "achats" },
+            Cle = "pieces-" + type, Titre = i.Pluriel, Icone = type switch { TypePiece.DV => "devis", TypePiece.FA or TypePiece.AV or TypePiece.AC => "factures", TypePiece.BL or TypePiece.BC => "bl", _ => "achats" },
             Fill = i.Vente ? "Client" : "Fournisseur", Somme = "Total TTC", NouveauTexte = "Nouveau" + (i.Feminin ? "elle " : " ") + i.Nom.ToLowerInvariant(),
             Charger = () =>
             {
                 var cols = new List<(string, Type)> { ("Numéro", S), ("Date", D), (i.Vente ? "Client" : "Fournisseur", S), ("Référence", S), ("Total HT", M), ("TVA", M), ("Total TTC", M) };
                 if (i.Payable) { cols.Add(("Échéance", D)); cols.Add(("Reste dû", M)); }
+                if (type == TypePiece.FF) cols.Add(("Contrôle", S));
                 cols.Add(("Statut", S));
                 var d = T(cols.ToArray());
                 foreach (var p in Data.Pieces.Where(p => p.Type == type).OrderByDescending(p => p.Date).ThenByDescending(p => p.Numero))
                 {
                     var t = Gc.Tot(p);
                     var vals = new List<object> { p.Id, p.Numero, p.Date, Gc.NomTiers(p), p.Reference, t.HT, t.TVA, t.TTC };
-                    if (i.Payable) { vals.Add(p.Echeance.HasValue ? p.Echeance.Value : DBNull.Value); vals.Add(Gc.Reste(p)); }
+                    if (i.Payable) { vals.Add(p.Echeance.HasValue ? p.Echeance.Value : DBNull.Value); vals.Add(p.Brouillon ? 0m : Gc.Reste(p)); }
+                    if (type == TypePiece.FF) vals.Add(Gc.EtatControle(p));
                     vals.Add(Gc.Statut(p).Texte);
                     d.Rows.Add(vals.ToArray());
                 }
@@ -221,14 +269,26 @@ public static class Listes
             Supprimer = id =>
             {
                 var p = Data.PieceById(id);
+                if (Types.Facture(p.Type) && !p.Brouillon) { Theme.Erreur(owner, "Une facture validée ne peut pas être supprimée (numérotation continue obligatoire). Pour l'annuler, établissez un avoir."); return; }
                 if (Gc.Enfants(p).Count > 0) { Theme.Erreur(owner, "Cette pièce a été transformée : supprimez d'abord les pièces qui en sont issues."); return; }
                 if (Data.Reglements.Any(r => r.PieceId == id)) { Theme.Erreur(owner, "Des règlements sont liés à cette pièce : supprimez-les d'abord."); return; }
                 if (Theme.Confirmer(owner, $"Supprimer {p.Info.Nom.ToLowerInvariant()} {p.Numero} ?")) Data.Delete(p);
             },
-            Couleur = r => r["Statut"] as string switch { "En retard" => Theme.Alerte, "Payée" => Color.FromArgb(30, 120, 40), _ => null }
+            Couleur = r => r["Statut"] as string switch { "En retard" => Theme.Alerte, "Payée" => Color.FromArgb(30, 120, 40), "Brouillon" => Color.Gray, _ => null }
         };
         spec.Extras.Add(("Imprimer / PDF", "etats", id => { var p = Data.PieceById(id); if (p != null) Theme.ExporterPdf(owner, p.Numero, f => Pdf.Piece(p, f)); }));
-        if (i.Payable) spec.Extras.Add(("Règlement…", "reglements", id => { var p = Data.PieceById(id); if (p != null) Fiches.Reglement(owner, null, i.Vente, p); }));
+        if (i.Payable) spec.Extras.Add(("Règlement…", "reglements", id => { var p = Data.PieceById(id); if (p == null) return; if (p.Brouillon) Theme.Erreur(owner, "Validez d'abord la facture."); else Fiches.Reglement(owner, null, i.Vente, p); }));
+        if (Types.Facture(type))
+        {
+            spec.Extras.Add(("Valider", "factures", id =>
+            {
+                var p = Data.PieceById(id);
+                if (p == null || !p.Brouillon) return;
+                if (!Theme.Confirmer(owner, $"Valider {p.Info.Nom.ToLowerInvariant()} {p.Numero} ? Elle recevra son numéro définitif et ne pourra plus être modifiée.")) return;
+                var e = Gc.ValiderFacture(p); if (e != null) Theme.Erreur(owner, e);
+            }));
+            spec.Extras.Add(("XML (UBL)", "etats", id => { var p = Data.PieceById(id); if (p != null) Outils.ExportUbl(owner, p); }));
+        }
         return spec;
     }
 

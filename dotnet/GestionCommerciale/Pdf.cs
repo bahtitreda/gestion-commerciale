@@ -85,10 +85,19 @@ public static class Pdf
     public static void Piece(Piece p, string fichier)
     {
         var doc = NewDoc(out var sec);
-        var infos = new List<string> { "N° " + p.Numero, "Date : " + p.Date.ToString("dd/MM/yyyy") };
+        var infos = new List<string> { p.Brouillon ? "PROJET - non validé" : "N° " + p.Numero, "Date : " + p.Date.ToString("dd/MM/yyyy") };
         if (p.Echeance.HasValue && p.Info.Payable) infos.Add("Échéance : " + p.Echeance.Value.ToString("dd/MM/yyyy"));
         if (!string.IsNullOrWhiteSpace(p.Reference)) infos.Add("Réf. : " + p.Reference);
-        Entete(sec, p.Info.Nom, infos, Data.TiersById(p.TiersId));
+        if (p.Info.Payable && !string.IsNullOrWhiteSpace(p.ModePaiement)) infos.Add("Paiement : " + p.ModePaiement);
+        var orig = Data.PieceById(p.OrigineId);
+        if (p.Type == TypePiece.AV && orig != null) infos.Add("Sur facture " + orig.Numero);
+        if (p.Type == TypePiece.AC && orig != null) infos.Add($"Sur {orig.Info.Nom.ToLowerInvariant()} {orig.Numero}");
+        Entete(sec, p.Info.Nom + (p.Brouillon ? " (projet)" : ""), infos, Data.TiersById(p.TiersId));
+        if (p.Brouillon)
+        {
+            var wm = sec.AddParagraph("DOCUMENT PROVISOIRE - SANS VALEUR FISCALE");
+            wm.Format.Font.Bold = true; wm.Format.Font.Color = MD.Colors.Firebrick; wm.Format.Alignment = MD.ParagraphAlignment.Center; wm.Format.SpaceAfter = MD.Unit.FromCentimeter(0.3);
+        }
         var t = Grille(sec, new[] { ("Réf.", 2.2, false), ("Désignation", 6.6, false), ("Qté", 1.4, true), ("PU HT", 2.3, true), ("Rem.", 1.3, true), ("TVA", 1.3, true), ("Total HT", 2.7, true) });
         int i = 0;
         foreach (var l in p.Lignes)
@@ -126,6 +135,11 @@ public static class Pdf
         w.AddText(Gc.Arrete(p) + " à la somme de : ");
         w.AddFormattedText(Gc.MontantEnLettres(tot.TTC) + " TTC.", MD.TextFormat.Bold);
         if (!string.IsNullOrWhiteSpace(p.Notes)) { var n = sec.AddParagraph(p.Notes); n.Format.SpaceBefore = MD.Unit.FromCentimeter(0.4); }
+        if (!string.IsNullOrWhiteSpace(p.Empreinte))
+        {
+            var e = sec.AddParagraph("Empreinte d'intégrité (SHA-256) : " + p.Empreinte);
+            e.Format.Font.Size = 6.5; e.Format.Font.Color = MD.Colors.Gray; e.Format.SpaceBefore = MD.Unit.FromCentimeter(0.6);
+        }
         Rendre(doc, fichier);
     }
 
@@ -134,7 +148,7 @@ public static class Pdf
         var doc = NewDoc(out var sec);
         Entete(sec, "Relevé de compte", new[] { "Au " + DateTime.Today.ToString("dd/MM/yyyy"), c.Client ? "Client" : "Fournisseur" }, c);
         var mv = new List<(DateTime D, string L, decimal Deb, decimal Cre)>();
-        foreach (var p in Data.Pieces.Where(p => p.TiersId == c.Id && (p.Info.Payable || p.Info.Avoir)))
+        foreach (var p in Data.Pieces.Where(p => p.TiersId == c.Id && !p.Brouillon && (p.Info.Payable || p.Info.Avoir)))
             mv.Add((p.Date, p.Info.Nom + " " + p.Numero, p.Info.Avoir ? 0 : Gc.Tot(p).TTC, p.Info.Avoir ? Gc.Tot(p).TTC : 0));
         foreach (var r in Data.Reglements.Where(r => r.TiersId == c.Id))
             mv.Add((r.Date, "Règlement " + r.Mode + (string.IsNullOrWhiteSpace(r.Reference) ? "" : " " + r.Reference), 0, r.Montant));

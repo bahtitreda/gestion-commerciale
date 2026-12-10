@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=1280">
 <title>Gestion commerciale</title>
 <meta name="claude:search" content="Logiciel de gestion commerciale complet dans le navigateur : clients, fournisseurs, articles et stock, devis, commandes, bons de livraison, factures, avoirs, règlements et caisse. On crée ses documents, on les transforme d'une étape à l'autre, on suit les impayés et on exporte en PDF ou CSV. Interface sobre avec barre latérale sombre, tableaux clairs et tableau de bord chiffré, dans l'esprit d'un ERP ou d'un logiciel de facturation.">
 <meta name="robots" content="noindex">
@@ -14,10 +14,10 @@
    PICTURE: l'outil lui-même : tableau de bord chiffré, colonnes de CA, listes de pièces.
    COLOUR and TYPE: fond rose pâle, encre, sarcelle pour l'action, bordeaux pour les alertes ; Libre Franklin.
    LAYOUT: barre latérale de navigation, zone de travail large, éditeur de pièce en plein écran. */
-:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--pan:light-dark(#fff3ef,#261d19);--ink:light-dark(#1a1817,#f3e6e1);--mut:light-dark(#6b5f5a,#b3a49d);--ln:light-dark(#efc9bf,#3d302a);--tl:light-dark(#0d7680,#3fb3bd);--cl:light-dark(#990f3d,#ff6f97);--ok:light-dark(#2d6a2d,#7fcf7f);--side:#1a1817;--sidek:#ffe3dc}
+:root{color-scheme:light;--bg:#e8eaec;--pan:#ffffff;--ink:#1d2733;--mut:#5d6b7a;--ln:#d3d9e0;--tl:#1f6fb5;--cl:#c0392b;--ok:#2e7d32;--side:#f7f8fa;--sidek:#2b3644}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI","Libre Franklin",system-ui,sans-serif;min-width:1000px}
 .app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
 nav.side{background:var(--side);color:var(--sidek);padding:18px 12px;position:sticky;top:0;height:100vh;overflow-y:auto}
 .brand{font-weight:800;font-size:19px;line-height:1.1;padding:4px 10px 16px}
@@ -79,44 +79,50 @@ tr.click{cursor:pointer}tr.click:hover td{background:light-dark(#ffd6cc,#2e231f)
 .paper table th{color:#555;border-color:#111}.paper td{border-color:#ddd}
 .ml{display:none}
 label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}label.chk input{width:22px;min-height:22px}.card h3{margin:16px 0 8px;font-size:16px}.banner a{color:#fff;text-decoration:underline}a.btn{display:inline-flex;align-items:center;text-decoration:none}a.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}
-@media(max-width:900px){.app{grid-template-columns:1fr}nav.side{position:sticky;top:0;height:auto;display:flex;gap:4px;overflow-x:auto;padding:8px;z-index:20}nav.side .grp,.brand small{display:none}.brand{padding:9px 8px;font-size:16px;white-space:nowrap}.cols{grid-template-columns:1fr}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.lines thead{display:none}.lines tr{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-bottom:2px solid var(--ln);padding:8px 0}.lines td{border:0}.lines td.wide{grid-column:1/-1}.ml{display:block;font-size:12px;color:var(--mut)}}
 @media(prefers-reduced-motion:reduce){.chart .col{transition:none}}
+
+/* ---- présentation logiciel de bureau (PC) ---- */
+.app{display:flex;flex-direction:column;min-height:100vh}
+.topbar{display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--ln);padding:5px 14px;font-size:13px;color:var(--mut)}
+.topbar b{color:var(--ink);font-size:14px}.topbar .sp{flex:1}
+nav.side{position:sticky;top:0;z-index:30;height:auto;display:flex;align-items:stretch;gap:0;background:var(--side);color:var(--sidek);padding:4px 6px 0;border-bottom:1px solid var(--ln);overflow-x:auto;box-shadow:0 1px 3px #0001}
+nav.side .rg{flex:none;display:flex;flex-direction:column;border-right:1px solid #d6dbe2;padding:0 4px}
+nav.side .rg>div{display:flex;flex:1}
+nav.side .rg>em{font-style:normal;font-size:11px;color:#8a96a3;text-align:center;padding:1px 0 3px}
+nav.side a{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;min-width:60px;max-width:92px;padding:5px 7px 4px;border-radius:4px;color:var(--sidek);text-decoration:none;font-size:12px;line-height:1.15;text-align:center;white-space:normal}
+nav.side a svg{width:28px;height:28px;flex:none}
+nav.side a:hover{background:#dde8f5}nav.side a.on{background:#cfe0f3;color:#123}
+main{padding:22px 30px;max-width:none;width:100%;flex:1}
+.desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px;max-width:1500px}
+.desk h3{font-weight:400;font-size:20px;margin:0 0 10px;color:#2b3644}
+.desk .sec{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+.desk .sec h3{grid-column:1/-1}
+.tile{position:relative;display:flex;align-items:center;gap:14px;--th:clamp(66px,calc((100vh - var(--deskTop,330px) - 48px)/6),130px);height:var(--th);padding:0 14px 24px;white-space:normal;line-height:1.2;border:0;border-radius:0;color:#fff;text-align:left;font-size:16px;font-weight:400;cursor:pointer;overflow:hidden;min-height:0}
+.tile.big{grid-column:span 2}
+.tile:not(.big){justify-content:center}
+.tile svg{height:calc(var(--th)*.42);width:auto;flex:none}
+.tile i{position:absolute;left:0;right:0;bottom:0;height:24px;line-height:24px;padding:0 9px;background:#00000026;font-style:normal;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile:hover{filter:brightness(1.08)}.tile:focus-visible{outline:3px dashed #fff;outline-offset:-5px}
+.c-bl{background:#1791d2}.c-vi{background:#8757af}.c-or{background:#eb6428}.c-ve{background:#46a546}.c-vf{background:#19825f}.c-br{background:#a06e3c}
+.desk-head h1{font-weight:300;font-size:30px;margin:0}.desk-head p{margin:2px 0 18px;color:var(--mut)}
+h1{font-size:28px}
+tr.click:hover td{background:#e3eefa}
+input,select,textarea{background:#fff}
+.dlg{background:#f4f6f8}
+#pconly{display:none}@media (max-width:1500px){nav.side a{padding:5px 2px 4px;min-width:54px;font-size:11.5px}nav.side .rg{padding:0 2px}}
+html.mobile #pconly{display:flex}@media (max-width:899px){#pconly{display:flex}}#pconly{position:fixed;inset:0;z-index:200;background:#e8eaec;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:18px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div class="app">
-<nav class="side" id="nav">
-<div class="brand" id="brand">Gestion commerciale<small>Chargement…</small></div>
-<div class="grp">Pilotage</div>
-<a href="#tableau">Tableau de bord</a>
-<div class="grp">Ventes</div>
-<a href="#ventes">Documents de vente</a>
-<a href="#clients">Clients</a>
-<a href="#prospects">Prospects</a>
-<a href="#echanges">Échanges</a>
-<a href="#abonnements">Abonnements</a>
-<a href="#relances">Relances</a>
-<a href="#commerciaux">Commerciaux</a>
-<div class="grp">Achats</div>
-<a href="#achats">Documents d'achat</a>
-<a href="#fournisseurs">Fournisseurs</a>
-<div class="grp">Stock</div>
-<a href="#articles">Articles</a>
-<a href="#stock">Mouvements de stock</a>
-<a href="#reappro">Réapprovisionnement</a>
-<div class="grp">Trésorerie</div>
-<a href="#reglements">Règlements</a>
-<a href="#caisse">Caisse</a>
-<div class="grp">Analyse</div>
-<a href="#rapports">Rapports</a>
-<a href="#compta">Comptabilité</a>
-<a href="#parametres">Paramètres</a>
-</nav>
+<div class="topbar"><b id="brand">Gestion commerciale</b><span class="sp"></span><span id="who"></span></div>
+<nav class="side" id="nav"><div class="rg"><div><a href="#bureau" data-i="home">Accueil</a><a href="#tableau" data-i="dash">Tableau de bord</a><a href="#rapports" data-i="chart">Statistiques</a><a href="#parametres" data-i="gear">Réglages</a></div><em>Mon bureau</em></div><div class="rg"><div><a href="#clients" data-i="user">Clients</a><a href="#prospects" data-i="userplus">Prospects</a><a href="#fournisseurs" data-i="truck">Fournisseurs</a><a href="#commerciaux" data-i="users">Commerciaux</a><a href="#echanges" data-i="chat">Échanges</a></div><em>Tiers</em></div><div class="rg"><div><a href="#articles" data-i="box">Articles</a><a href="#stock" data-i="arrows">Mouvements de stock</a><a href="#reappro" data-i="basket">Réappro.</a></div><em>Articles</em></div><div class="rg"><div><a href="#ventes" data-i="file">Pièces clients</a><a href="#achats" data-i="files">Pièces fourn.</a><a href="#abonnements" data-i="repeat">Abonne­ments</a></div><em>Facturation</em></div><div class="rg"><div><a href="#reglements" data-i="card">Règlements</a><a href="#relances" data-i="pen">Relances</a><a href="#caisse" data-i="till">Caisse</a></div><em>Trésorerie</em></div><div class="rg"><div><a href="#compta" data-i="ledger">Liaison compta</a></div><em>Comptabilité</em></div></nav>
 <main id="main"><h1>Gestion commerciale</h1><p class="sub">Connexion à votre base de données…</p></main>
 </div>
 <div id="ovs"></div>
+<script>if(matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<760)document.documentElement.classList.add("mobile")</script>
+<div id="pconly"><div><h2>Logiciel pour ordinateur</h2><p>Gestion commerciale est conçue pour un PC (écran de 1000 pixels de large ou plus).<br>Ouvrez cette adresse sur votre ordinateur.</p></div></div>
 <script>
 {
 /* ---------- utilitaires ---------- */
@@ -278,17 +284,64 @@ function amountWords(x){const c=(S.cfg.curr||'').toUpperCase();const W={MAD:['di
 /* ---------- rendu commun ---------- */
 const tag=([t,c])=>`<span class="tag ${c}">${esc(t)}</span>`;
 function tbl(cols,rows,cls='stack'){if(!rows.length)return'<div class="empty">Aucun élément pour l’instant.</div>';return`<div class="scroll"><table class="${cls}"><thead><tr>${cols.map(c=>`<th class="${c[1]||''}">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`}
-const V={};let view='tableau',vstate={vt:'FA',at:'FF',q:'',from:'',to:''};
+const V={};let view='bureau',vstate={vt:'FA',at:'FF',q:'',from:'',to:''};
 function route(){
- const h=(location.hash||'#tableau').slice(1),nv=V[h]?h:'tableau';if(nv!==view)vstate.q='';view=nv;
+ const h=(location.hash||'#bureau').slice(1),nv=V[h]?h:'bureau';if(nv!==view)vstate.q='';view=nv;
  for(const a of document.querySelectorAll('nav.side a'))a.classList.toggle('on',a.getAttribute('href')==='#'+view);
- $('#brand').innerHTML=esc(S.cfg.name||'Gestion commerciale')+'<small>'+(mode==='srv'?'Connecté : '+esc(me?me.login:''):mode==='db'?'Données enregistrées sur votre compte':mode==='file'?'Données sur cet ordinateur':'Données de ce navigateur uniquement')+'</small>';
+ $('#brand').textContent='Gestion commerciale · '+(S.cfg.name||'Mon entreprise');$('#who').textContent=mode==='srv'?'Connecté : '+(me?me.login:''):mode==='db'?'Données enregistrées sur votre compte':mode==='file'?'Données sur cet ordinateur':'Données de ce navigateur uniquement';
  const ae=document.activeElement,aid=ae&&ae.id,pos=ae&&ae.selectionStart;
  $('#main').innerHTML=(mode==='local'?'<div class="banner">La base en ligne n’est pas disponible ici : vos données sont gardées dans ce navigateur seulement. Pensez à faire une sauvegarde dans Paramètres.</div>':'')+V[view]();
  if(aid){const e=document.getElementById(aid);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+ const dk=document.querySelector('.desk h3');if(dk)document.documentElement.style.setProperty('--deskTop',Math.round(dk.getBoundingClientRect().bottom+scrollY+10)+'px')
 }
 window.addEventListener('hashchange',route);
 
+
+/* ---------- pictogrammes ---------- */
+const IC={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',dash:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 9v11"/>',chart:'<path d="M4 20V14M9 20V10M14 20V12M19 20V6"/><path d="M3 9l6-4 5 3 7-5"/>',gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+user:'<circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5"/>',userplus:'<circle cx="10" cy="7.5" r="4"/><path d="M2 21c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5"/><path d="M19 4v6M16 7h6"/>',users:'<circle cx="8" cy="8" r="3.4"/><circle cx="17" cy="9" r="3"/><path d="M1.5 20c0-3.8 3-6.3 6.5-6.3s6.5 2.5 6.5 6.3M14.5 14.2c3.6-.6 7 1.6 7 5.8"/>',
+truck:'<rect x="2" y="6" width="12" height="10"/><path d="M14 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',chat:'<path d="M4 4h16v12H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+box:'<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5L12 12l9-4.5M12 12v9"/>',boxes:'<path d="M2 13l5-2.5 5 2.5v6l-5 2.5-5-2.5zM12 13l5-2.5 5 2.5v6l-5 2.5-5-2.5zM7 5l5-2.5L17 5v6l-5 2.5L7 11z"/>',arrows:'<path d="M3 8h16M15 4l4 4-4 4M21 16H5M9 12l-4 4 4 4"/>',basket:'<path d="M3 9h18l-2 11H5z"/><path d="M8 9l3-6M16 9l-3-6M9 14l2.5 2.5L16 12"/>',
+file:'<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9 10h7M9 14h7M9 18h4"/>',files:'<path d="M8 2h9l4 4v13H8z"/><path d="M17 2v4h4M4 6v16h12"/>',filecheck:'<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9 13l2.5 2.5L16 11"/>',fileminus:'<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9 14h7"/>',
+repeat:'<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',card:'<rect x="2" y="5" width="20" height="14" rx="1.5"/><path d="M2 10h20M6 15h4"/>',pen:'<path d="M6 2h9l4 4v6"/><path d="M6 2v20h6M9 9h6M9 13h4"/><path d="M14 21l1-3 5-5 2 2-5 5z"/>',till:'<rect x="3" y="11" width="18" height="9"/><rect x="6" y="3" width="12" height="6"/><path d="M3 15h18M10 18h4"/>',
+ledger:'<rect x="3" y="3" width="18" height="18"/><path d="M3 8h18M12 8v13M6 12h3M15 12h3M6 16h3M15 16h3"/>',plus:'<path d="M12 4v16M4 12h16" stroke-width="3"/>',list:'<rect x="5" y="4" width="14" height="18"/><path d="M9 2h6v4H9zM8 11l1.5 1.5L12 10M14 11h3M8 16l1.5 1.5L12 15M14 16h3"/>',code:'<path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"/>',shield:'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',back:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]||''}</svg>`;
+for(const a of document.querySelectorAll('nav.side a[data-i]'))a.insertAdjacentHTML('afterbegin',svg(a.dataset.i));
+
+/* ---------- bureau d'accueil (tuiles) ---------- */
+V.bureau=()=>{
+ const T_=(cls,ic,leg,big,act,title)=>`<button class="tile ${cls}${big?' big':''}" ${act}>${svg(ic)}${big?`<span>${esc(title)}</span>`:''}<i>${esc(leg)}</i></button>`;
+ const go=(h,k,t)=>`data-a="go" data-h="${h}"${k?` data-k="${k}" data-t="${t}"`:''}`;
+ const imp=S.docs.filter(d=>T[d.type].pay&&T[d.type].s==='v'&&!draft(d)&&rest(d)>0.005),late=imp.filter(d=>d.ech&&d.ech<today()).length,al=S.articles.filter(a=>a.type!=='Service'&&stockOf(a.id)<=num(a.smin)).length;
+ return`<div class="desk-head"><h1>${esc(S.cfg.name||'Mon entreprise')}</h1><p>${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · À encaisser : ${esc(m(imp.reduce((a,d)=>a+rest(d),0)))} · ${late} facture(s) en retard · ${al} alerte(s) de stock · Caisse : ${esc(m(cashBal()))}</p></div>${dash2()}
+ <div class="desk">
+ <div class="sec"><h3>Ventes</h3>
+  ${T_('c-vi','file','Devis',1,'data-a="newdoc" data-t="DV"','Préparer un devis')}
+  ${T_('c-vi','filecheck','Facture',1,'data-a="newdoc" data-t="FA"','Préparer une facture')}
+  ${T_('c-vf','file','Commandes',0,go('ventes','vt','BC'))}${T_('c-vf','truck','Bons de livraison',0,go('ventes','vt','BL'))}
+  ${T_('c-vi','fileminus','Avoirs',0,go('ventes','vt','AV'))}${T_('c-vf','till','Vente comptoir',0,'data-a="comptoir"')}
+  ${T_('c-vi','filecheck','Acomptes',0,go('ventes','vt','AC'))}${T_('c-vi','repeat','Abonnements',0,go('abonnements'))}
+  ${T_('c-vf','back','Retours clients',0,go('ventes','vt','RT'))}${T_('c-bl','users','Commerciaux',0,go('commerciaux'))}</div>
+ <div class="sec"><h3>Achats</h3>
+  ${T_('c-br','file','Commandes fournisseurs',1,'data-a="newdoc" data-t="CF"','Commander à un fournisseur')}
+  ${T_('c-br','truck','Réceptions',0,go('achats','at','BR'))}${T_('c-br','filecheck','Factures fourn.',0,go('achats','at','FF'))}
+  ${T_('c-br','file','Demandes de prix',0,go('achats','at','DF'))}${T_('c-br','basket','Réappro.',0,go('reappro'))}
+  ${T_('c-bl','truck','Fournisseurs',1,go('fournisseurs'),'Mes fournisseurs')}
+  ${T_('c-bl','users','Clients',1,go('clients'),'Mes clients')}
+  ${T_('c-bl','userplus','Prospects',0,go('prospects'))}${T_('c-bl','chat','Échanges',0,go('echanges'))}</div>
+ <div class="sec"><h3>Articles / Stock</h3>
+  ${T_('c-or','box','Articles',1,go('articles'),'Consulter mes articles')}
+  ${T_('c-ve','plus','Nouvel article',0,'data-a="editArt"')}${T_('c-ve','basket','Achats',0,go('achats','at','FF'))}
+  ${T_('c-ve','boxes','Stocks',1,go('stock'),'Gérer mes stocks')}
+  ${T_('c-ve','list','Inventaire',0,'data-a="newMvt"')}${T_('c-ve','arrows','Mouvements',0,go('stock'))}</div>
+ <div class="sec"><h3>Règlements &amp; Suivi</h3>
+  ${T_('c-vi','card','Règlements',0,go('reglements'))}${T_('c-vi','pen','Relances',0,go('relances'))}
+  ${T_('c-vi','chart','Statistiques',0,go('rapports'))}${T_('c-vi','dash','Tableau de bord',0,go('tableau'))}
+  ${T_('c-vf','till','Caisse',1,go('caisse'),'Caisse du magasin')}
+  ${T_('c-br','ledger','Comptabilité',1,go('compta'),'Exporter vers la comptabilité')}
+  ${T_('c-br','code','XML (UBL)',0,go('compta'))}${T_('c-br','shield','Intégrité',0,go('compta'))}
+  ${T_('c-bl','gear','Paramètres',1,go('parametres'),'Paramètres de la société')}</div>
+ </div>`};
 /* ---------- tableau de bord ---------- */
 V.tableau=()=>{
  const empty=!S.docs.length&&!S.articles.length&&!S.clients.length;
@@ -812,6 +865,7 @@ const A2={
 const A={
  close:()=>closeDlg(),
  tab:d=>{vstate[d.k]=d.t;route()},
+ go:d=>{if(d.k)vstate[d.k]=d.t;if(location.hash==='#'+d.h)route();else location.hash='#'+d.h},
  demo:()=>ask('Ajouter les données de démonstration à vos données actuelles ?','Charger',demo),
  newdoc:d=>{if($('#ovs').children.length)$('#ovs').innerHTML='';newDoc(d.t,d.pid)},
  open:d=>{$('#ovs').innerHTML='';openDoc(d.id)},

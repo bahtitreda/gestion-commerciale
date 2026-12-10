@@ -82,7 +82,7 @@ label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}label.c
 
 /* ---- présentation logiciel de bureau (PC) ---- */
 .app{display:flex;flex-direction:column;min-height:100vh}
-.topbar{display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--ln);padding:5px 14px;font-size:13px;color:var(--mut)}
+.topbar{display:none;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--ln);padding:5px 14px;font-size:13px;color:var(--mut)}
 .topbar b{color:var(--ink);font-size:14px}.topbar .sp{flex:1}
 nav.side{position:sticky;top:0;z-index:30;height:auto;display:flex;align-items:stretch;gap:0;background:var(--side);color:var(--sidek);padding:4px 6px 0;border-bottom:1px solid var(--ln);overflow-x:auto;box-shadow:0 1px 3px #0001}
 nav.side .rg{flex:none;display:flex;flex-direction:column;border-right:1px solid #d6dbe2;padding:0 4px}
@@ -96,7 +96,7 @@ main{padding:22px 30px;max-width:none;width:100%;flex:1}
 .desk h3{font-weight:400;font-size:20px;margin:0 0 10px;color:#2b3644}
 .desk .sec{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 .desk .sec h3{grid-column:1/-1}
-.tile{position:relative;display:flex;align-items:center;gap:14px;--th:clamp(66px,calc((100vh - var(--deskTop,330px) - 48px)/6),130px);height:var(--th);padding:0 14px 24px;white-space:normal;line-height:1.2;border:0;border-radius:0;color:#fff;text-align:left;font-size:16px;font-weight:400;cursor:pointer;overflow:hidden;min-height:0}
+.tile{position:relative;display:flex;align-items:center;gap:14px;--th:clamp(66px,calc((100vh - var(--deskTop,330px) - 64px)/6),130px);height:var(--th);padding:0 14px 24px;white-space:normal;line-height:1.2;border:0;border-radius:0;color:#fff;text-align:left;font-size:16px;font-weight:400;cursor:pointer;overflow:hidden;min-height:0}
 .tile.big{grid-column:span 2}
 .tile:not(.big){justify-content:center}
 .tile svg{height:calc(var(--th)*.42);width:auto;flex:none}
@@ -312,7 +312,7 @@ V.bureau=()=>{
  const T_=(cls,ic,leg,big,act,title)=>`<button class="tile ${cls}${big?' big':''}" ${act}>${svg(ic)}${big?`<span>${esc(title)}</span>`:''}<i>${esc(leg)}</i></button>`;
  const go=(h,k,t)=>`data-a="go" data-h="${h}"${k?` data-k="${k}" data-t="${t}"`:''}`;
  const imp=S.docs.filter(d=>T[d.type].pay&&T[d.type].s==='v'&&!draft(d)&&rest(d)>0.005),late=imp.filter(d=>d.ech&&d.ech<today()).length,al=S.articles.filter(a=>a.type!=='Service'&&stockOf(a.id)<=num(a.smin)).length;
- return`<div class="desk-head"><h1>${esc(S.cfg.name||'Mon entreprise')}</h1><p>${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · À encaisser : ${esc(m(imp.reduce((a,d)=>a+rest(d),0)))} · ${late} facture(s) en retard · ${al} alerte(s) de stock · Caisse : ${esc(m(cashBal()))}</p></div>${dash2()}
+ return`${dash2()}
  <div class="desk">
  <div class="sec"><h3>Ventes</h3>
   ${T_('c-vi','file','Devis',1,'data-a="newdoc" data-t="DV"','Préparer un devis')}

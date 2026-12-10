@@ -1,0 +1,82 @@
+OK   base ouverte
+OK   démo : tiers : 9
+OK   démo : prospect
+OK   démo : articles
+OK   démo : factures
+OK   totaux HT : 320,0
+OK   totaux TVA : 57,5
+OK   totaux TTC : 377,5
+OK   BL mouvemente le stock
+OK   stock après BL : 323
+OK   facture issue du BL ne re-mouvemente pas
+OK   stock inchangé après facture
+OK   devis transformé : Transformé
+OK   facture partielle : Partielle
+OK   facture payée : Payée
+OK   avoir remet en stock
+OK   lettres : mille neuf cent quatre-vingts
+OK   lettres 2 : deux cent mille
+OK   montant en lettres : Quatorze mille quatre cent un dirhams et quarante et un centimes
+OK   numérotation : DV-2026-0006 / DV-2026-0007
+OK   états : CA : 216 242,00 MAD
+OK   caisse : 36 693,46 MAD
+OK   persistance pièces : 49/49
+OK   persistance société
+OK   persistance règlement
+OK   PDF facture : 76128 octets
+OK   PDF relevé
+OK   sauvegarde
+OK   import JSON : 3
+OK   compteur après import
+OK   brouillon : numéro provisoire : PROV-00001
+OK   brouillon : statut
+OK   mentions : ICE société exigé
+OK   validation : numéro définitif : FA-2026-0041
+OK   validation : empreinte
+OK   validation : solde client : 1 200,00 MAD
+OK   acompte 30 % : 360,0
+OK   acompte validé : AC-2026-0001
+OK   facture finale : acompte déduit : 840,0
+OK   facture finale validée
+OK   devis non « transformé » par un simple acompte
+OK   prospect devenu client
+OK   chaîne d'intégrité
+OK   altération détectée
+OK   compta : équilibre
+OK   compta : acompte en 4421
+OK   compta : brouillons exclus
+OK   compta : CSV au format FEC
+OK   compta : marquage exporté
+OK   UBL : XML : 4559
+OK   tarif catégorie : 120
+OK   tarif de base
+OK   tarif client
+OK   abonnement : factures générées : 2 / FA-2026-0044,FA-2026-0045
+OK   relance due : 1
+OK   relance notée
+OK   contrôle achat : conforme
+OK   contrôle achat : écart de prix : Café en grains 1 kg : prix facturé 55,00 (remise 0 %), prix commandé 50,00 (remise 0 %) ; Total TTC facturé 660,00 MAD pour un total commandé de 600,00 MAD
+OK   démo : 2 dépôts et 2 commerciaux
+OK   dépôts : transfert démo : 519 + 100 / 619
+OK   dépôts : transfert
+OK   retour : remet en stock
+OK   retour : stock : 330
+OK   avoir sur retour : pas de double mouvement
+OK   frais de port : totaux : 180
+OK   frais de port : validation
+OK   écart de règlement
+OK   compta : port et écart
+OK   UBL : frais de port
+OK   prix moyen pondéré : 98,4884 attendu 98,4884
+OK   prix de revient (frais d'approche 5 %) : 8610,00
+OK   réappro : proposition : 30
+OK   réappro : commande créée
+OK   demande de prix → commande
+OK   ventes par commercial : 190 845,00 MAD
+OK   chaîne d'intégrité (v2.3)
+OK   PDF facture validée
+OK   persistance v2.2 : 1/3/3
+OK   chaîne après rechargement
+OK   fenêtres : 26
+OK   éditeur de pièce
+RESULTAT : tous les tests sont passés

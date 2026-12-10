@@ -152,20 +152,32 @@ public class MainForm : Form
         void Appliquer(bool compact)
         {
             float k = DeviceDpi / 96f;
-            foreach (var (b, t) in boutons)
-            {
-                b.Text = compact ? "" : t;
-                b.MinimumSize = compact ? new Size((int)(44 * k), (int)(44 * k)) : new Size((int)(62 * k), (int)(66 * k));
-                b.Padding = compact ? new Padding(2) : new Padding(2, 4, 2, 2);
-            }
-            int h = 0;
+            int hMax = 0;
             foreach (var (gp, flow, cap) in groupes)
             {
-                var ps = flow.PreferredSize;
-                gp.Width = ps.Width + 8; gp.Height = ps.Height + cap.Height + 2;
-                h = Math.Max(h, gp.Height);
+                int w = 0, h = 0;
+                foreach (Control c in flow.Controls)
+                {
+                    if (c is not Button b) continue;
+                    var t = boutons.First(x => x.B == b).T;
+                    b.AutoSize = false;
+                    b.Text = compact ? "" : t;
+                    b.Padding = compact ? new Padding(2) : new Padding(2, 4, 2, 2);
+                    Size sz;
+                    if (compact) sz = new Size((int)(46 * k), (int)(46 * k));
+                    else
+                    {
+                        var m = TextRenderer.MeasureText(t, b.Font);
+                        sz = new Size(Math.Max((int)(62 * k), m.Width + (int)(14 * k)), (int)(40 * k) + m.Height + (int)(8 * k));
+                    }
+                    b.MinimumSize = Size.Empty; b.Size = sz;
+                    w += sz.Width + b.Margin.Horizontal; h = Math.Max(h, sz.Height + b.Margin.Vertical);
+                }
+                flow.AutoSize = false; flow.Size = new Size(w, h);
+                gp.Size = new Size(w + 8, h + cap.Height + 2);
+                hMax = Math.Max(hMax, gp.Height);
             }
-            ruban.Height = h + ruban.Padding.Vertical + 2;
+            ruban.Height = hMax + ruban.Padding.Vertical + 2;
         }
         void Ajuster()
         {
@@ -176,6 +188,9 @@ public class MainForm : Form
                 Appliquer(false);
                 int total = groupes.Sum(g => g.Gp.Width + g.Gp.Margin.Horizontal) + ruban.Padding.Horizontal;
                 if (total > ruban.ClientSize.Width) Appliquer(true);
+                bool deborde = groupes.Sum(g => g.Gp.Width + g.Gp.Margin.Horizontal) + ruban.Padding.Horizontal > ruban.ClientSize.Width;
+                ruban.AutoScroll = deborde;
+                if (deborde) ruban.Height += SystemInformation.HorizontalScrollBarHeight;
                 ruban.ResumeLayout();
             }
             finally { calcul = false; }

@@ -2,10 +2,27 @@
 // Installation de Gestion Commerciale (à ouvrir une seule fois : https://votre-site/gescom/install.php)
 declare(strict_types=1);
 require __DIR__ . '/db.php';
-$deja = is_file(__DIR__ . '/config.php');
-$msg = ''; $ok = false;
+$cfgOk = is_file(__DIR__ . '/config.php');
+$msg = ''; $ok = false; $nb = 0; $pdo = null;
+if ($cfgOk) {
+    require __DIR__ . '/config.php';
+    try { $pdo = gc_db(); gc_schema($pdo); $nb = (int)$pdo->query('SELECT COUNT(*) FROM gc_users')->fetchColumn(); }
+    catch (Throwable $e) { $msg = 'Connexion à MySQL impossible : ' . $e->getMessage(); }
+}
+// base déjà configurée (par ex. par l'hébergeur) mais aucun compte : il ne reste qu'à créer l'administrateur
+$adminSeul = $cfgOk && $pdo && $nb === 0;
+$deja = $cfgOk && $nb > 0;
 $v = fn($k, $d = '') => htmlspecialchars((string)($_POST[$k] ?? $d), ENT_QUOTES);
-if (!$deja && $_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($adminSeul && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $login = trim($_POST['login'] ?? ''); $apass = (string)($_POST['apass'] ?? '');
+    try {
+        if (defined('GC_SETUP') && !hash_equals(GC_SETUP, trim((string)($_POST['code'] ?? '')))) throw new Exception('Code d\'installation incorrect.');
+        if ($login === '' || strlen($apass) < 8) throw new Exception('Choisissez un identifiant et un mot de passe administrateur (8 caractères minimum).');
+        if ($apass !== ($_POST['apass2'] ?? '')) throw new Exception('Les deux mots de passe administrateur ne sont pas identiques.');
+        $pdo->prepare('INSERT INTO gc_users (login, hash, admin) VALUES (?, ?, 1)')->execute([$login, password_hash($apass, PASSWORD_DEFAULT)]);
+        $ok = true;
+    } catch (Throwable $e) { $msg = $e->getMessage(); }
+} elseif (!$cfgOk && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $host = trim($_POST['host'] ?? 'localhost'); $name = trim($_POST['name'] ?? ''); $user = trim($_POST['user'] ?? ''); $pass = (string)($_POST['pass'] ?? '');
     $login = trim($_POST['login'] ?? ''); $apass = (string)($_POST['apass'] ?? '');
     try {
@@ -33,6 +50,19 @@ if (!$deja && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="p"><p class="ok">Le logiciel est déjà installé.</p><p>Pour des raisons de sécurité, <b>supprimez le fichier install.php</b> de votre hébergement.</p><a class="b" href="./">Ouvrir le logiciel</a></div>
 <?php elseif ($ok): ?>
 <div class="p"><p class="ok">Installation terminée.</p><p>Supprimez maintenant le fichier <b>install.php</b> de votre hébergement, puis connectez-vous avec l'identifiant administrateur choisi.</p><a class="b" href="./">Ouvrir le logiciel</a></div>
+<?php elseif ($adminSeul): ?>
+<form method="post">
+<?php if ($msg): ?><p class="e"><?= htmlspecialchars($msg) ?></p><?php endif; ?>
+<small>La base de données est déjà prête. Il reste à créer votre compte administrateur.</small>
+<?php if (defined('GC_SETUP')): ?><label>Code d'installation</label><input name="code" required autocomplete="off"><?php endif; ?>
+<h2>Compte administrateur du logiciel</h2>
+<label>Identifiant</label><input name="login" value="<?= $v('login', 'admin') ?>" required>
+<label>Mot de passe (8 caractères minimum)</label><input name="apass" type="password" minlength="8" required autocomplete="new-password">
+<label>Confirmer le mot de passe</label><input name="apass2" type="password" minlength="8" required autocomplete="new-password">
+<button>Créer le compte</button>
+</form>
+<?php elseif ($cfgOk): ?>
+<div class="p"><p class="e"><?= htmlspecialchars($msg ?: 'Configuration invalide.') ?></p></div>
 <?php else: ?>
 <form method="post">
 <?php if ($msg): ?><p class="e"><?= htmlspecialchars($msg) ?></p><?php endif; ?>

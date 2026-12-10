@@ -17,6 +17,7 @@ function out($d, int $code = 200): never { http_response_code($code); echo json_
 function body(): array { $j = json_decode(file_get_contents('php://input') ?: '{}', true); return is_array($j) ? $j : []; }
 
 $a = $_GET['a'] ?? '';
+try { if ((int)gc_db()->query('SELECT COUNT(*) FROM gc_users')->fetchColumn() === 0) out(['err' => 'install'], 503); } catch (PDOException $e) { out(['err' => 'install'], 503); }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_X_GC'] ?? '') !== '1') out(['err' => 'Requête refusée'], 403);
 $pdo = gc_db();
 $KEYS = ['cfg','clients','fournisseurs','articles','docs','regs','mvts','caisse','abos','prix','echanges','commerciaux'];

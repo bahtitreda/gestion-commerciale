@@ -92,7 +92,7 @@ public class MainForm : Form
         menu.Items.Add(rech);
 
         // ruban : icônes groupées par thème
-        var ruban = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 98, BackColor = Color.FromArgb(247, 248, 250), WrapContents = false, Padding = new Padding(4, 4, 4, 0), AutoScroll = false };
+        var ruban = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 98, BackColor = Color.FromArgb(247, 248, 250), WrapContents = false, Padding = new Padding(4, 4, 4, 0), AutoScroll = true };
         ruban.Paint += (s, e) => { using var pen = new Pen(Theme.Ligne); e.Graphics.DrawLine(pen, 0, ruban.Height - 1, ruban.Width, ruban.Height - 1); };
         void Groupe(string titre, params (string t, string gl, Action a, string tip)[] btns)
         {
@@ -116,6 +116,7 @@ public class MainForm : Form
         Groupe("Mon bureau",
             ("Accueil", "accueil", () => Ouvrir("bureau", () => new BureauForm(this)), "Bureau d'accueil"),
             ("Tableau de bord", "tableau", () => Ouvrir("accueil", () => new DashboardForm(this)), "Tableau de bord (F11)"),
+            ("Statistiques", "graphe", () => Ouvrir("etats", () => new EtatsForm()), "Statistiques et états (F12)"),
             ("Réglages", "parametres", () => Fiches.Societe(this), "Paramètres de la société"));
         Groupe("Tiers",
             ("Clients", "client", () => Liste(Listes.Tiers(this, true)), "Clients (F2)"),
@@ -138,8 +139,6 @@ public class MainForm : Form
             ("XML\nUBL", "xml", () => Outils.ExportUblLot(this), "Facturation électronique : export XML (UBL)"),
             ("Intégrité", "bouclier", () => Outils.Integrite(this), "Contrôle d'intégrité des factures validées"));
         Groupe("Sauvegarde", ("Sauvegarde", "sauvegarde", Sauvegarder, "Sauvegarder la base"));
-        Groupe("États", ("Statistiques", "graphe", () => Ouvrir("etats", () => new EtatsForm()), "Statistiques et états (F12)"));
-        Groupe("Aide", ("Aide", "aide", Raccourcis, "Raccourcis clavier"));
 
         // barre de navigation
         var navPanel = new Panel { Dock = DockStyle.Left, Width = 215, BackColor = Theme.Nav, Visible = false };

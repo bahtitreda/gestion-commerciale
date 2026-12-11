@@ -181,6 +181,7 @@ fieldset.fin{border:1px solid var(--ln);border-radius:4px;margin:8px 0;padding:4
 .infob{display:flex;gap:12px;align-items:flex-start}.infob>svg{width:30px;height:30px;flex:none;color:#1f6fb5}.infob p{margin:4px 0}.asl{display:flex;flex-direction:column;gap:8px}
 .news{position:relative;background:#1d2733;color:#fff;margin:-16px -20px 0;padding:24px 28px 8px}.news h2{text-align:center;font-size:24px;margin:0 0 18px}.news .nm{position:absolute;right:14px;top:12px;background:none;border:0;color:#fff;min-height:0}.news .nl{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.news .nl div{display:flex;flex-direction:column;gap:4px;background:#ffffff12;padding:12px;border-radius:6px}.news .nl svg{width:28px;height:28px;color:#4cc38a}.news .nl span{font-size:13px;color:#d4dbe2}.news .bar button{background:#ffffff1a;color:#fff;border-color:#ffffff44}.news .bar button.pri{background:#2e9d5f;border-color:#2e9d5f}
 .refw{display:flex;gap:2px;align-items:stretch}.refw input{flex:1;min-width:0}.refw .sm{padding:0 6px}
+.socex{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:10px 0 14px;background:#f3f8fd;border-color:#9cc3e6}.socex .pri{flex:none}.card.start{margin:0 0 16px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -291,7 +292,9 @@ async function openSoc(id){
  if(location.hash&&location.hash!=='#bureau')location.hash='#bureau';route();
 }
 function socRows(L){const last=+localStorage.getItem('gc_sid')||0;return L.map(s=>`<tr class="${s.id===SID?'cur':s.id===last&&!SID?'last':''}"><td class="wide"><a href="#" data-a="socOpen" data-id="${s.id}"><b>${esc(s.nom)}</b></a>${s.id===SID?' <span class="pill">ouverte</span>':''}</td><td class="n">${s.docs}</td><td>${esc(fd((s.maj||'').slice(0,10)))}</td><td class="n nowrap"><button class="sm pri" data-a="socOpen" data-id="${s.id}">Ouvrir</button> <button class="sm" data-a="socRen" data-id="${s.id}" data-n="${esc(s.nom)}">Renommer</button>${L.length>1?` <button class="sm dan" data-a="socDel" data-id="${s.id}" data-n="${esc(s.nom)}">Supprimer</button>`:''}</td></tr>`).join('')}
+const DEMO_SOC='Société exemple (Atlas Distribution)';
 function socBody(L){return`<p class="sub">Chaque société a ses propres clients, articles, pièces, numérotation et paramètres.</p>
+ <div class="card socex"><div><b>Société exemple</b><br><span class="sub">Clients, articles, devis, factures et règlements marocains pour essayer le logiciel, à part de vos données.</span></div><button class="pri" data-a="socDemo">${L.some(s=>s.nom===DEMO_SOC)?'Ouvrir':'Créer et ouvrir'} la société exemple</button></div>
  ${tbl([['Société'],['Pièces','n'],['Dernière modification'],['','n']],[socRows(L)],'socl')}
  <h2>Nouvelle société</h2><form id="socf"><div class="grid"><label>Nom de la société<input name="nom" maxlength="120" required autocomplete="organization"></label>${SID?`<label>Reprendre de « ${esc(S.cfg.name||SOC)} »<select name="cp"><option value="">Rien (société vierge)</option><option value="cfg">Paramètres</option><option value="cfg,articles,prix">Paramètres et articles</option><option value="cfg,articles,prix,clients,fournisseurs,commerciaux">Paramètres, articles et tiers</option></select></label>`:''}</div><div class="bar"><span class="sp"></span><button class="pri">Créer et ouvrir</button></div></form>`}
 function showSocs(L,full){
@@ -301,7 +304,7 @@ function showSocs(L,full){
  else{const p=document.getElementById('socdlg');if(p)p.closest('.ov').remove();o=openDlg(`<div id="socdlg"><div class="bar" style="margin:0"><h2>Sociétés</h2><span class="sp"></span><button data-a="close">Fermer</button></div>${socBody(L)}</div>`,'lgx')}
  const f=o.querySelector('#socf');
  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button.pri');b.disabled=true;
-  try{const j=await api('socnew',{nom:f.nom.value,from:f.cp&&f.cp.value?SID:0,copy:f.cp&&f.cp.value?f.cp.value.split(','):[]});await openSoc(j.id);toast('Société « '+f.nom.value.trim()+' » créée. Complétez ses informations dans Paramètres.')}catch(x){b.disabled=false;toast(String(x))}};
+  try{const j=await api('socnew',{nom:f.nom.value,from:f.cp&&f.cp.value?SID:0,copy:f.cp&&f.cp.value?f.cp.value.split(','):[]});await openSoc(j.id);toast('Société « '+f.nom.value.trim()+' » créée. Complétez ses informations dans Réglages.')}catch(x){b.disabled=false;toast(String(x))}};
  if(full)f.nom.focus();
 }
 function refreshSocs(L){if(document.getElementById('socsel'))showSocs(L,1);else{showSocs(L,0);route2()}}
@@ -418,7 +421,9 @@ V.bureau=()=>{
  const T_=(cls,ic,leg,big,act,title)=>`<button class="tile ${cls}${big?' big':''}" ${act}>${svg(ic)}${big?`<span>${esc(title)}</span>`:''}<i>${esc(leg)}</i></button>`;
  const go=(h,k,t)=>`data-a="go" data-h="${h}"${k?` data-k="${k}" data-t="${t}"`:''}`;
  const imp=S.docs.filter(d=>T[d.type].pay&&T[d.type].s==='v'&&!draft(d)&&rest(d)>0.005),late=imp.filter(d=>d.ech&&d.ech<today()).length,al=S.articles.filter(a=>a.type!=='Service'&&stockOf(a.id)<=num(a.smin)).length;
+ const empty=!S.docs.length&&!S.articles.length&&!S.clients.length;
  return`${dash2()}
+ ${empty?`<div class="card start"><h2 style="margin-top:0">Société vide</h2><p>Renseignez votre société dans <a href="#parametres">Réglages</a>, puis créez vos clients, vos articles et votre premier devis. Pour découvrir le logiciel avec des exemples, chargez les données de démonstration${SRV?' ou ouvrez la société exemple, qui laisse vos données à part':''}.</p><div class="bar"><button class="pri" data-a="demo">Charger les données de démonstration</button>${SRV?'<button data-a="socDemo">Ouvrir la société exemple</button>':''}</div></div>`:''}
  <div class="desk">
  <div class="sec"><h3>Ventes</h3>
   ${T_('c-vi','file','Devis',1,'data-a="newdoc" data-t="DV"','Préparer un devis')}
@@ -699,8 +704,8 @@ const csv=rows=>'﻿'+rows.map(r=>r.map(v=>{const s=String(v??'');return/[;"\n]/
 const cn=v=>String(r2(num(v))).replace('.',',');
 
 /* ---------- démo ---------- */
-function demo(){
- if(!S.cfg.name||S.cfg.name==='Mon entreprise')put('cfg',{...S.cfg,name:'Atlas Distribution SARL',addr:'45 rue des Orangers',city:'Casablanca',tel:'05 22 00 00 00',email:'contact@exemple.ma',ice:'001234567000089',rc:'123456',ifi:'4567890',pat:'34567890',depots:'Magasin;Entrepôt',cats:'Revendeur;Hôtellerie',foot:'Merci de votre confiance. Paiement à 30 jours.'});
+function demo(nm){
+ if(nm||!S.cfg.name||S.cfg.name==='Mon entreprise')put('cfg',{...S.cfg,name:nm||'Atlas Distribution SARL',addr:'45 rue des Orangers',city:'Casablanca',tel:'05 22 00 00 00',email:'contact@exemple.ma',ice:'001234567000089',rc:'123456',ifi:'4567890',pat:'34567890',depots:'Magasin;Entrepôt',cats:'Revendeur;Hôtellerie',foot:'Merci de votre confiance. Paiement à 30 jours.'});
  const cl=[['Café du Port','Casablanca'],['Hôtel Les Palmiers','Marrakech'],['Boulangerie Al Amal','Rabat'],['Épicerie Centrale','Fès'],['Restaurant La Corniche','Tanger']].map((x,i)=>({id:uid(),code:'C'+String(i+1).padStart(4,'0'),name:x[0],city:x[1],tel:'06 00 00 0'+i+' 0'+i,delai:30,addr:(10+i*7)+' avenue Hassan II'}));
  const fo=[['Grossiste Nord Import','Tanger'],['Emballages du Maghreb','Casablanca'],['Équipements Pro Cuisine','Agadir']].map((x,i)=>({id:uid(),code:'F'+String(i+1).padStart(4,'0'),name:x[0],city:x[1],delai:60}));
  const ar=[['Café en grains 1 kg','Épicerie','kg',95,140,20,40],['Thé vert 500 g','Épicerie','U',28,45,20,60],['Sucre en morceaux 1 kg','Épicerie','U',9,13,20,120],['Gobelets carton x100','Emballage','U',22,38,20,80],['Serviettes papier x500','Emballage','U',30,52,20,50],['Machine à café pro','Équipement','U',8200,11900,20,3],['Moulin à café','Équipement','U',1450,2290,20,4],['Lait UHT 1 L','Épicerie','U',6.5,9,7,150],['Bouteilles eau 1,5 L x6','Boissons','U',14,21,20,90],['Maintenance machine (heure)','Service','h',0,350,20,0]].map((x,i)=>({id:uid(),ref:'ART'+String(i+1).padStart(4,'0'),des:x[0],fam:x[1],un:x[2],pa:x[3],pv:x[4],tva:x[5],s0:x[6],smin:i===5?2:Math.round(x[6]/4),type:x[1]==='Service'?'Service':'Produit',four:fo[i%3].name}));
@@ -710,7 +715,7 @@ function demo(){
  for(let k=11;k>=0;k--){const nb=2+rnd(3)+(11-k>6?1:0);for(let j=0;j<nb;j++){const d=new Date(now.getFullYear(),now.getMonth()-k,1+rnd(k===0?Math.max(1,now.getDate()):27));const date=ds(d);const c=cl[rnd(5)];const lines=[L(rnd(5),1+rnd(12)),L(5+rnd(5),1+rnd(2)),L(7+rnd(2),5+rnd(20))];
   const doc={id:uid(),type:'FA',date,ech:addD(date,30),pid:c.id,lines,stk:true,ref:'',note:''};doc.no=nextNo('FA',date,1);put('docs',doc);
   const age=daysBetween(date,today());if(age>40||rnd(3)===0&&age>5){put('regs',{id:uid(),date:addD(date,Math.min(age,10+rnd(25))),pid:c.id,did:doc.id,amt:age>70||rnd(2)?tot(doc).ttc:r2(tot(doc).ttc/2),mode:MODES[rnd(4)],side:'v',ref:''})}}}
- for(let k=0;k<4;k++){const date=addD(today(),-rnd(20));const d={id:uid(),type:'DV',date,pid:cl[rnd(5)].id,lines:[L(5,1),L(6,1),L(9,2)],st:['Brouillon','Envoyé','Accepté','Envoyé'][k],stk:false,ref:'',note:'Validité de l’offre : 30 jours.'};d.no=nextNo('DV',date,1);put('docs',d)}
+ for(let k=0;k<4;k++){const date=addD(today(),-rnd(20));const d={id:uid(),type:'DV',date,pid:cl[rnd(5)].id,lines:[L(5,1),L(6,1),L(9,2)],st:['À envoyer','Envoyé','Accepté','Envoyé'][k],stk:false,ref:'',note:'Validité de l’offre : 30 jours.'};d.no=nextNo('DV',date,1);put('docs',d)}
  for(let k=0;k<3;k++){const date=addD(today(),-15*k-5);const d={id:uid(),type:'FF',date,ech:addD(date,60),pid:fo[k].id,lines:[{aid:ar[k].id,des:ar[k].des,q:30,pu:ar[k].pa,r:0,tva:num(ar[k].tva)},{aid:ar[k+3].id,des:ar[k+3].des,q:20,pu:ar[k+3].pa,r:5,tva:num(ar[k+3].tva)}],stk:true,ref:'',note:''};d.no=nextNo('FF',date,1);put('docs',d);if(k>0)put('regs',{id:uid(),date:addD(date,10),pid:fo[k].id,did:d.id,amt:tot(d).ttc,mode:'Virement',side:'a',ref:'VIR'+(1000+k)})}
  put('caisse',{id:uid(),date:addD(today(),-3),amt:-180,lab:'Achat fournitures de bureau'});put('cfg',S.cfg);
  demo2(cl,fo,ar).then(()=>{toast('Données de démonstration chargées');route()})}
@@ -1349,6 +1354,8 @@ const A={
  csvCash:()=>saveFile('caisse.csv',csv([['Date','Libellé','Montant'],...cashLines().map(l=>[l.date,l.lab,cn(l.amt)])])),
  csvRep:d=>{const R=reportData();const M={byC:[['Client','Pièces','CA HT','CA TTC'],...R.byC.map(c=>[c.n,c.nb,cn(c.ht),cn(c.ttc)])],byA:[['Article','Quantité','CA HT','Marge'],...R.byA.map(a=>[a.n,r2(a.q),cn(a.ht),cn(a.ht-a.c)])],age:[['Client','Non échu','1-30 j','31-60 j','61-90 j','+90 j'],...R.age.map(a=>[a.n,...a.v.map(cn)])]};saveFile('rapport-'+d.r+'.csv',csv(M[d.r]))},
  socs:()=>pickSoc(0),
+ socDemo:async()=>{try{const L=(await api('socs')).socs,x=L.find(s=>s.nom===DEMO_SOC);if(x){if(x.id!==SID)await openSoc(x.id);else{$('#ovs').innerHTML='';location.hash='#bureau';route()}return}
+  const j=await api('socnew',{nom:DEMO_SOC,from:0,copy:[]});await openSoc(j.id);demo(DEMO_SOC);toast('Société exemple créée. Vos autres sociétés ne sont pas modifiées.')}catch(e){toast(String(e))}},
  socOpen:async d=>{if(+d.id===SID){closeDlg();return}try{await openSoc(d.id);toast('Société « '+SOC+' » ouverte')}catch(x){toast(String(x))}},
  socRen:d=>{const o=openDlg(`<h2>Renommer la société</h2><form id="srf"><label>Nouveau nom<input name="nom" maxlength="120" required value="${esc(d.n)}"></label><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="pri">Renommer</button></div></form>`,'sm');
   o.querySelector('#srf').onsubmit=async e=>{e.preventDefault();try{const j=await api('socren',{id:+d.id,nom:e.target.nom.value});o.remove();if(+d.id===SID)await srvLoad();refreshSocs(j.socs)}catch(x){toast(String(x))}}},

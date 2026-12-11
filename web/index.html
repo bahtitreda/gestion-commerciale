@@ -143,13 +143,23 @@ nav.side #sitebar{display:none}.srv nav.side #sitebar{display:flex;flex-directio
 #login .sitebar{position:absolute;top:0;left:0;right:0;height:56px;background:#273544;color:#fff;display:flex;align-items:center;gap:10px;padding:0 18px;text-decoration:none}#login .sitebar .lm{width:36px;height:36px;border-radius:9px;background:#FFD21F;color:#141414;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}#login .sitebar b{font-weight:800;font-size:18px}
 #pconly{display:none}@media (max-width:1500px){nav.side a{padding:5px 2px 4px;min-width:54px;font-size:11.5px}nav.side .rg{padding:0 2px}}@media (max-width:1320px){nav.side a{min-width:46px;max-width:80px;font-size:11px;padding:4px 1px 3px}nav.side a svg{width:22px;height:22px}nav.side .rg>em{font-size:10px}}
 html.mobile #pconly{display:flex}@media (max-width:899px){#pconly{display:flex}}#pconly{position:fixed;inset:0;z-index:200;background:#e8eaec;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:18px}
+
+.srvonly{display:none!important}.srv nav.side a.srvonly{display:flex!important}
+nav.side #socbar{display:none}.srv nav.side #socbar{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;flex:none;min-width:0;max-width:230px;margin:-4px 8px 0 -8px;padding:0 14px;border-radius:0;background:#e9edf1;border-right:1px solid var(--ln);color:var(--ink);text-align:left;white-space:nowrap;text-decoration:none}
+nav.side #socbar em{font-style:normal;font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}nav.side #socbar b{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;max-width:200px}nav.side #socbar:hover{background:#dfe5eb}nav.side #socbar:hover b{text-decoration:underline}
+.f2 nav.side #socbar{max-width:160px;padding:0 8px}.f2 nav.side #socbar b{font-size:12.5px;max-width:140px}.f4 nav.side #socbar b{max-width:100px}
+#socsel{position:fixed;inset:0;background:var(--bg,#eef1f5);display:flex;align-items:flex-start;justify-content:center;z-index:98;overflow:auto;padding:80px 16px 24px}
+#socsel .sitebar{position:absolute;top:0;left:0;right:0;height:56px;background:#273544;color:#fff;display:flex;align-items:center;gap:10px;padding:0 18px;text-decoration:none}#socsel .sitebar .lm{width:36px;height:36px;border-radius:9px;background:#FFD21F;color:#141414;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}#socsel .sitebar b{font-weight:800;font-size:18px}
+#socsel .lg.sc{width:min(860px,96vw);gap:6px}#socsel h2{margin:0}
+.dlg.lgx{width:min(900px,96vw)}table.socl tr.cur td{background:#e6f2ec}table.socl tr.last td{background:#fff8dc}table.socl td.nowrap{white-space:nowrap}table.socl a{color:inherit;text-decoration:none}table.socl a:hover{text-decoration:underline}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#1f7a4d;color:#fff;vertical-align:middle;margin-left:6px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div class="app">
 <div class="topbar"><b id="brand">Gestion commerciale</b><span class="sp"></span><span id="who"></span></div>
-<nav class="side" id="nav"><a id="sitebar" href="../" title="Retour à l’accueil du site Copie Tétouan"><span class="lm" aria-hidden="true">C</span><b>Copie Tétouan</b></a><div class="rg"><div><a href="#bureau" data-i="home">Accueil</a><a href="#tableau" data-i="dash">Tableau de bord</a><a href="#rapports" data-i="chart">Statistiques</a><a href="#parametres" data-i="gear">Réglages</a></div><em>Mon bureau</em></div><div class="rg"><div><a href="#clients" data-i="user">Clients</a><a href="#prospects" data-i="userplus">Prospects</a><a href="#fournisseurs" data-i="truck">Fournisseurs</a><a href="#commerciaux" data-i="users">Commerciaux</a><a href="#echanges" data-i="chat">Échanges</a></div><em>Tiers</em></div><div class="rg"><div><a href="#articles" data-i="box">Articles</a><a href="#stock" data-i="arrows">Mouvements de stock</a><a href="#reappro" data-i="basket">Réappro.</a></div><em>Articles</em></div><div class="rg"><div><a href="#ventes" data-i="file">Pièces clients</a><a href="#achats" data-i="files">Pièces fourn.</a><a href="#abonnements" data-i="repeat">Abonne­ments</a></div><em>Facturation</em></div><div class="rg"><div><a href="#reglements" data-i="card">Règlements</a><a href="#relances" data-i="pen">Relances</a><a href="#caisse" data-i="till">Caisse</a></div><em>Trésorerie</em></div><div class="rg"><div><a href="#compta" data-i="ledger">Compta</a></div><em>Comptabilité</em></div></nav>
+<nav class="side" id="nav"><a id="sitebar" href="../" title="Retour à l’accueil du site Copie Tétouan"><span class="lm" aria-hidden="true">C</span><b>Copie Tétouan</b></a><a id="socbar" href="#" data-a="socs" title="Changer de société"><em>Société</em><b id="socname"></b></a><div class="rg"><div><a href="#bureau" data-i="home">Accueil</a><a href="#tableau" data-i="dash">Tableau de bord</a><a href="#rapports" data-i="chart">Statistiques</a><a href="#parametres" data-i="gear">Réglages</a><a href="#" data-a="socs" data-i="building" class="srvonly">Sociétés</a></div><em>Mon bureau</em></div><div class="rg"><div><a href="#clients" data-i="user">Clients</a><a href="#prospects" data-i="userplus">Prospects</a><a href="#fournisseurs" data-i="truck">Fournisseurs</a><a href="#commerciaux" data-i="users">Commerciaux</a><a href="#echanges" data-i="chat">Échanges</a></div><em>Tiers</em></div><div class="rg"><div><a href="#articles" data-i="box">Articles</a><a href="#stock" data-i="arrows">Mouvements de stock</a><a href="#reappro" data-i="basket">Réappro.</a></div><em>Articles</em></div><div class="rg"><div><a href="#ventes" data-i="file">Pièces clients</a><a href="#achats" data-i="files">Pièces fourn.</a><a href="#abonnements" data-i="repeat">Abonne­ments</a></div><em>Facturation</em></div><div class="rg"><div><a href="#reglements" data-i="card">Règlements</a><a href="#relances" data-i="pen">Relances</a><a href="#caisse" data-i="till">Caisse</a></div><em>Trésorerie</em></div><div class="rg"><div><a href="#compta" data-i="ledger">Compta</a></div><em>Comptabilité</em></div></nav>
 <main id="main"><h1>Gestion commerciale</h1><p class="sub">Connexion à votre base de données…</p></main>
 </div>
 <div id="ovs"></div>
@@ -205,37 +215,69 @@ const DEF={id:'main',name:'Mon entreprise',addr:'',city:'',tel:'',email:'',ice:'
 const S={cfg:{...DEF,cnt:{}},clients:[],fournisseurs:[],articles:[],docs:[],regs:[],mvts:[],caisse:[],abos:[],prix:[],echanges:[],commerciaux:[]};
 let mode='local',db=null,base='';
 const clean=o=>JSON.parse(JSON.stringify(o));
-const NAT=window.gcNative||null,SRV=!!window.GC_SERVER;if(SRV)document.documentElement.classList.add('srv');let svT=null,rev=0,me=null;
+const NAT=window.gcNative||null,SRV=!!window.GC_SERVER;if(SRV)document.documentElement.classList.add('srv');let svT=null,rev=0,me=null,SID=+sessionStorage.getItem('gc_sid')||0,SOC='';
 function saveLocal(){if(mode==='file'){clearTimeout(svT);svT=setTimeout(()=>NAT.save(JSON.stringify(S)).catch(()=>toast('Échec d’enregistrement sur le disque')),250);return}if(mode!=='local')return;try{localStorage.setItem('gc_data',JSON.stringify(S))}catch(e){}}
 window.addEventListener('beforeunload',()=>{if(mode==='file'&&svT){clearTimeout(svT);NAT.saveSync(JSON.stringify(S))}});
 function loadLocal(){try{const d=JSON.parse((NAT?NAT.load():localStorage.getItem('gc_data'))||'null');if(d)for(const k of K)if(d[k])S[k]=k==='cfg'?{...DEF,...d[k]}:d[k]}catch(e){}}
 /* ---------- serveur PHP / MySQL (dossier gescom) ---------- */
 async function api(a,b){
- const r=await fetch('api.php?a='+a,{method:b?'POST':'GET',headers:b?{'Content-Type':'application/json','X-GC':'1'}:{},body:b?JSON.stringify(b):undefined,credentials:'same-origin',cache:'no-store'});
+ const r=await fetch('api.php?a='+a,{method:b?'POST':'GET',headers:b?{'Content-Type':'application/json','X-GC':'1','X-GC-S':String(SID)}:{'X-GC-S':String(SID)},body:b?JSON.stringify(b):undefined,credentials:'same-origin',cache:'no-store'});
  const j=await r.json().catch(()=>({}));
  if(r.status===401&&a!=='login'&&a!=='register'){showLogin();throw 'Session expirée : reconnectez-vous'}
+ if(r.status===409&&j.err==='soc'){SID=0;sessionStorage.removeItem('gc_sid');pickSoc();throw 'Choisissez une société'}
  if(r.status===503&&j.err==='install'){location.href='install.php';throw 'install'}
  if(!r.ok)throw (j.err||('Erreur serveur '+r.status));
  return j;
 }
 async function srvLoad(){
- const j=await api('load');rev=j.rev;me={login:j.login,admin:j.admin};
+ const j=await api('load');rev=j.rev;me={login:j.login,admin:j.admin};SOC=j.soc||'';
  for(const k of K){const a=j.data[k]||[];if(k==='cfg'){const c=a.find(x=>x.id==='main');S.cfg=c?{...DEF,...c}:{...DEF,cnt:{}}}else S[k]=a}
 }
 function showLogin(err,reg){
  let o=document.getElementById('login');
  if(!o){o=document.createElement('div');o.id='login';document.body.append(o)}
- o.innerHTML=(SRV?'<a class="sitebar" href="../" title="Retour au site Copie Tétouan"><span class="lm">C</span><b>Copie Tétouan</b></a>':'')+'<form class="lg"><h2>Gestion commerciale</h2><p class="sub">'+(reg?'Créez votre compte gratuit. Vos données ne sont visibles que par vous.':'Connectez-vous pour accéder à vos données.')+'</p>'+(err?'<p class="lgerr">'+esc(err)+'</p>':'')+'<label>Identifiant'+(reg?' (3 caractères min., sans espace)':'')+'<input name="l" autocomplete="username" required></label><label>Mot de passe'+(reg?' (8 caractères min.)':'')+'<input name="p" type="password" autocomplete="'+(reg?'new-password':'current-password')+'" required '+(reg?'minlength="8"':'')+'></label>'+(reg?'<label>Confirmer le mot de passe<input name="p2" type="password" autocomplete="new-password" required minlength="8"></label><input name="site" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">':'')+'<button class="btn pri">'+(reg?'Créer mon compte':'Se connecter')+'</button><p style="margin-top:14px;text-align:center"><a href="#" id="lgsw">'+(reg?'J’ai déjà un compte : me connecter':'Pas encore de compte ? Créer un compte')+'</a></p></form>';
+ o.innerHTML=(SRV?'<a class="sitebar" href="../" title="Retour au site Copie Tétouan"><span class="lm">C</span><b>Copie Tétouan</b></a>':'')+'<form class="lg"><h2>Gestion commerciale</h2><p class="sub">'+(reg?'Créez votre compte gratuit. Vos données ne sont visibles que par vous.':'Connectez-vous pour accéder à vos données.')+'</p>'+(err?'<p class="lgerr">'+esc(err)+'</p>':'')+(reg?'<label>Nom de votre société<input name="soc" maxlength="120" placeholder="Mon entreprise" autocomplete="organization"></label>':'')+'<label>Identifiant'+(reg?' (3 caractères min., sans espace)':'')+'<input name="l" autocomplete="username" required></label><label>Mot de passe'+(reg?' (8 caractères min.)':'')+'<input name="p" type="password" autocomplete="'+(reg?'new-password':'current-password')+'" required '+(reg?'minlength="8"':'')+'></label>'+(reg?'<label>Confirmer le mot de passe<input name="p2" type="password" autocomplete="new-password" required minlength="8"></label><input name="site" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">':'')+'<button class="btn pri">'+(reg?'Créer mon compte':'Se connecter')+'</button><p style="margin-top:14px;text-align:center"><a href="#" id="lgsw">'+(reg?'J’ai déjà un compte : me connecter':'Pas encore de compte ? Créer un compte')+'</a></p></form>';
  const f=o.querySelector('form');f.l.focus();
  o.querySelector('#lgsw').onclick=e=>{e.preventDefault();showLogin('',!reg)};
  f.onsubmit=async e=>{e.preventDefault();if(reg&&f.p.value!==f.p2.value)return showLogin('Les deux mots de passe sont différents',1);const b=f.querySelector('button');b.disabled=true;
-  try{await api(reg?'register':'login',{login:f.l.value,pass:f.p.value,site:reg?f.site.value:undefined});o.remove();await srvLoad();route();if(reg)toast('Compte créé. Commencez par renseigner votre société dans Paramètres.')}
+  try{await api(reg?'register':'login',{login:f.l.value,pass:f.p.value,soc:reg?f.soc.value:undefined,site:reg?f.site.value:undefined});o.remove();SID=0;await pickSoc(1);if(reg)toast('Compte créé. Complétez les informations de votre société dans Paramètres.')}
   catch(x){showLogin(String(x),reg)}};
 }
 async function srvPoll(){
- if(!SRV||!me||document.getElementById('login'))return;
+ if(!SRV||!me||!SID||document.getElementById('login')||document.getElementById('socsel'))return;
  try{const j=await api('rev');if(j.rev!==rev&&!$('#ovs').children.length&&!document.querySelector('.editor')){await srvLoad();route()}}catch(e){}
 }
+/* ---------- multi-société (comme « Ouvrir un dossier » de Ciel) ---------- */
+// auto : ouvre directement la société s'il n'y en a qu'une, sinon affiche le choix
+async function pickSoc(auto){
+ let L;try{L=(await api('socs')).socs}catch(e){if(e!=='Session expirée : reconnectez-vous')toast(String(e));return}
+ if(auto&&L.length===1)return openSoc(L[0].id);
+ showSocs(L,!me||!SID);
+}
+async function openSoc(id){
+ await flush();
+ const o=SID;SID=+id;
+ try{await srvLoad()}catch(e){SID=o;if(o)sessionStorage.setItem('gc_sid',o);throw e}
+ sessionStorage.setItem('gc_sid',SID);localStorage.setItem('gc_sid',SID);
+ const x=document.getElementById('socsel');if(x)x.remove();$('#ovs').innerHTML='';
+ if(location.hash&&location.hash!=='#bureau')location.hash='#bureau';route();
+}
+function socRows(L){const last=+localStorage.getItem('gc_sid')||0;return L.map(s=>`<tr class="${s.id===SID?'cur':s.id===last&&!SID?'last':''}"><td class="wide"><a href="#" data-a="socOpen" data-id="${s.id}"><b>${esc(s.nom)}</b></a>${s.id===SID?' <span class="pill">ouverte</span>':''}</td><td class="n">${s.docs}</td><td>${esc(fd((s.maj||'').slice(0,10)))}</td><td class="n nowrap"><button class="sm pri" data-a="socOpen" data-id="${s.id}">Ouvrir</button> <button class="sm" data-a="socRen" data-id="${s.id}" data-n="${esc(s.nom)}">Renommer</button>${L.length>1?` <button class="sm dan" data-a="socDel" data-id="${s.id}" data-n="${esc(s.nom)}">Supprimer</button>`:''}</td></tr>`).join('')}
+function socBody(L){return`<p class="sub">Chaque société a ses propres clients, articles, pièces, numérotation et paramètres.</p>
+ ${tbl([['Société'],['Pièces','n'],['Dernière modification'],['','n']],[socRows(L)],'socl')}
+ <h2>Nouvelle société</h2><form id="socf"><div class="grid"><label>Nom de la société<input name="nom" maxlength="120" required autocomplete="organization"></label>${SID?`<label>Reprendre de « ${esc(S.cfg.name||SOC)} »<select name="cp"><option value="">Rien (société vierge)</option><option value="cfg">Paramètres</option><option value="cfg,articles,prix">Paramètres et articles</option><option value="cfg,articles,prix,clients,fournisseurs,commerciaux">Paramètres, articles et tiers</option></select></label>`:''}</div><div class="bar"><span class="sp"></span><button class="pri">Créer et ouvrir</button></div></form>`}
+function showSocs(L,full){
+ let o;
+ if(full){$('#ovs').innerHTML='';o=document.getElementById('socsel');if(!o){o=document.createElement('div');o.id='socsel';document.body.append(o)}
+  o.innerHTML='<a class="sitebar" href="../" title="Retour au site Copie Tétouan"><span class="lm">C</span><b>Copie Tétouan</b></a><div class="lg sc"><div class="bar" style="margin:0"><h2>Ouvrir une société</h2><span class="sp"></span><span class="sub">'+esc(me?me.login:'')+'</span><button class="sm" data-a="logout">Se déconnecter</button></div>'+socBody(L)+'</div>'}
+ else{const p=document.getElementById('socdlg');if(p)p.closest('.ov').remove();o=openDlg(`<div id="socdlg"><div class="bar" style="margin:0"><h2>Sociétés</h2><span class="sp"></span><button data-a="close">Fermer</button></div>${socBody(L)}</div>`,'lgx')}
+ const f=o.querySelector('#socf');
+ f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button.pri');b.disabled=true;
+  try{const j=await api('socnew',{nom:f.nom.value,from:f.cp&&f.cp.value?SID:0,copy:f.cp&&f.cp.value?f.cp.value.split(','):[]});await openSoc(j.id);toast('Société « '+f.nom.value.trim()+' » créée. Complétez ses informations dans Paramètres.')}catch(x){b.disabled=false;toast(String(x))}};
+ if(full)f.nom.focus();
+}
+function refreshSocs(L){if(document.getElementById('socsel'))showSocs(L,1);else{showSocs(L,0);route2()}}
+function route2(){const t=$('#socname');if(t)t.textContent=S.cfg.name||SOC||''}
 function track(pr){PEND.add(pr);pr.finally(()=>PEND.delete(pr)).catch(()=>{});return pr}
 function put(k,o){
  o=clean(o);
@@ -247,7 +289,7 @@ function put(k,o){
 function del(k,id){S[k]=S[k].filter(x=>x.id!==id);if(mode==='srv')track(api('del',{k,id})).then(j=>rev=j.rev).catch(e=>toast('Échec de suppression : '+e));if(mode==='db')db.collection(base+k).doc(id).delete().catch(()=>toast('Échec de suppression'));saveLocal()}
 async function boot(){
  if(NAT){mode='file';loadLocal();route();return}
- if(SRV){mode='srv';try{await srvLoad();route()}catch(e){if(e!=='install'&&!document.getElementById('login'))showLogin()}setInterval(srvPoll,20000);window.addEventListener('focus',srvPoll);return}
+ if(SRV){mode='srv';try{if(SID){await srvLoad();route()}else await pickSoc(1)}catch(e){if(e!=='install'&&!document.getElementById('login')&&!document.getElementById('socsel'))showLogin()}setInterval(srvPoll,20000);window.addEventListener('focus',srvPoll);return}
  let ok=false;
  try{
   if(window.claude&&claude.use){
@@ -320,7 +362,7 @@ const V={};let view='bureau',vstate={vt:'FA',at:'FF',q:'',from:'',to:''};
 function route(){
  const h=(location.hash||'#bureau').slice(1),nv=V[h]?h:'bureau';if(nv!==view)vstate.q='';view=nv;
  for(const a of document.querySelectorAll('nav.side a'))a.classList.toggle('on',a.getAttribute('href')==='#'+view);
- $('#brand').textContent='Gestion commerciale · '+(S.cfg.name||'Mon entreprise');$('#who').textContent=mode==='srv'?'Connecté : '+(me?me.login:''):mode==='db'?'Données enregistrées sur votre compte':mode==='file'?'Données sur cet ordinateur':'Données de ce navigateur uniquement';
+ $('#brand').textContent='Gestion commerciale · '+(S.cfg.name||'Mon entreprise');if(mode==='srv'){route2();document.title=(S.cfg.name||SOC||'Société')+' · Gestion commerciale'}$('#who').textContent=mode==='srv'?'Connecté : '+(me?me.login:''):mode==='db'?'Données enregistrées sur votre compte':mode==='file'?'Données sur cet ordinateur':'Données de ce navigateur uniquement';
  const ae=document.activeElement,aid=ae&&ae.id,pos=ae&&ae.selectionStart;
  $('#main').innerHTML=(mode==='local'?'<div class="banner">La base en ligne n’est pas disponible ici : vos données sont gardées dans ce navigateur seulement. Pensez à faire une sauvegarde dans Paramètres.</div>':'')+V[view]();
  if(aid){const e=document.getElementById(aid);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
@@ -333,7 +375,7 @@ window.addEventListener('hashchange',route);
 
 
 /* ---------- pictogrammes ---------- */
-const IC={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',dash:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 9v11"/>',chart:'<path d="M4 20V14M9 20V10M14 20V12M19 20V6"/><path d="M3 9l6-4 5 3 7-5"/>',gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+const IC={building:'<path d="M4 21V4h10v17M14 9h6v12M2 21h20"/><path d="M7 8h1M10 8h1M7 12h1M10 12h1M7 16h1M10 16h1M17 13h0M17 17h0"/>',home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',dash:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 9v11"/>',chart:'<path d="M4 20V14M9 20V10M14 20V12M19 20V6"/><path d="M3 9l6-4 5 3 7-5"/>',gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 user:'<circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5"/>',userplus:'<circle cx="10" cy="7.5" r="4"/><path d="M2 21c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5"/><path d="M19 4v6M16 7h6"/>',users:'<circle cx="8" cy="8" r="3.4"/><circle cx="17" cy="9" r="3"/><path d="M1.5 20c0-3.8 3-6.3 6.5-6.3s6.5 2.5 6.5 6.3M14.5 14.2c3.6-.6 7 1.6 7 5.8"/>',
 truck:'<rect x="2" y="6" width="12" height="10"/><path d="M14 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',chat:'<path d="M4 4h16v12H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
 box:'<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5L12 12l9-4.5M12 12v9"/>',boxes:'<path d="M2 13l5-2.5 5 2.5v6l-5 2.5-5-2.5zM12 13l5-2.5 5 2.5v6l-5 2.5-5-2.5zM7 5l5-2.5L17 5v6l-5 2.5L7 11z"/>',arrows:'<path d="M3 8h16M15 4l4 4-4 4M21 16H5M9 12l-4 4 4 4"/>',basket:'<path d="M3 9h18l-2 11H5z"/><path d="M8 9l3-6M16 9l-3-6M9 14l2.5 2.5L16 12"/>',
@@ -495,8 +537,8 @@ V.parametres=()=>`<h1>Paramètres</h1><p class="sub">Ces informations apparaisse
  <form id="cfgf" class="card"><div class="grid">${CF.map(([k,l])=>`<label>${l}<input name="${k}" value="${esc(S.cfg[k])}"></label>`).join('')}</div><label style="margin-top:12px">Pied de page des documents<textarea name="foot" rows="2">${esc(S.cfg.foot)}</textarea></label><div class="bar"><button class="pri" type="submit">Enregistrer</button></div></form>
  ${params2()}
  <h2>Sauvegarde</h2><div class="card"><p>Téléchargez une copie complète de vos données, ou restaurez une sauvegarde précédente.</p><div class="bar"><button data-a="backup">Télécharger la sauvegarde (JSON)</button><label class="btn" style="display:inline-flex;align-items:center;color:var(--ink)">Restaurer une sauvegarde<input type="file" id="restore" accept=".json,application/json" style="display:none"></label><button data-a="copyBackup">Copier la sauvegarde</button></div></div>
- ${mode==='srv'?`<h2>Mon compte</h2><div class="card"><p>Connecté en tant que <b>${esc(me&&me.login)}</b>. Les données de ce compte ne sont visibles que par lui.</p><div class="bar"><button data-a="pwd">Changer mon mot de passe</button><button data-a="logout">Se déconnecter</button><span class="sp"></span><button class="dan" data-a="delacc">Supprimer mon compte</button></div></div>`:''}
- <h2>Zone sensible</h2><div class="card"><div class="bar"><button data-a="demo">Charger les données de démonstration</button><button class="dan" data-a="wipe">Effacer toutes les données</button></div><p class="note">Stockage : ${mode==='db'?'base de données de votre compte Claude, accessible depuis tous vos appareils.':mode==='file'?'fichier sur cet ordinateur, dans '+esc(NAT.dir())+' (une copie de sauvegarde est faite chaque jour dans le sous-dossier « sauvegardes »).':'ce navigateur uniquement.'}</p>${mode==='file'?'<div class="bar"><button data-a="openDir">Ouvrir le dossier des données</button></div>':''}</div>`;
+ ${mode==='srv'?`<h2>Mon compte</h2><div class="card"><p>Connecté en tant que <b>${esc(me&&me.login)}</b>. Société ouverte : <b>${esc(S.cfg.name||SOC)}</b>. Les données de ce compte ne sont visibles que par lui.</p><div class="bar"><button data-a="socs">Sociétés…</button><button data-a="pwd">Changer mon mot de passe</button><button data-a="logout">Se déconnecter</button><span class="sp"></span><button class="dan" data-a="delacc">Supprimer mon compte</button></div></div>`:''}
+ <h2>Zone sensible</h2><div class="card"><div class="bar"><button data-a="demo">Charger les données de démonstration</button><button class="dan" data-a="wipe">Effacer toutes les données${mode==='srv'?' de cette société':''}</button></div><p class="note">Stockage : ${mode==='db'?'base de données de votre compte Claude, accessible depuis tous vos appareils.':mode==='file'?'fichier sur cet ordinateur, dans '+esc(NAT.dir())+' (une copie de sauvegarde est faite chaque jour dans le sous-dossier « sauvegardes »).':'ce navigateur uniquement.'}</p>${mode==='file'?'<div class="bar"><button data-a="openDir">Ouvrir le dossier des données</button></div>':''}</div>`;
 
 /* ---------- boîtes de dialogue ---------- */
 function openDlg(html,cls=''){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="dlg ${cls}" role="dialog" aria-modal="true">${html}</div>`;$('#ovs').append(o);const f=o.querySelector('input,select,textarea,button');if(f)f.focus();return o}
@@ -927,13 +969,19 @@ const A={
  csvRegs:()=>saveFile('reglements.csv',csv([['Date','Sens','Tiers','Pièce','Mode','Référence','Montant'],...S.regs.map(r=>[r.date,r.side==='v'?'Encaissement':'Décaissement',((r.side==='v'?S.clients:S.fournisseurs).find(x=>x.id===r.pid)||{}).name,(S.docs.find(x=>x.id===r.did)||{}).no||'',r.mode,r.ref,cn(r.amt)])])),
  csvCash:()=>saveFile('caisse.csv',csv([['Date','Libellé','Montant'],...cashLines().map(l=>[l.date,l.lab,cn(l.amt)])])),
  csvRep:d=>{const R=reportData();const M={byC:[['Client','Pièces','CA HT','CA TTC'],...R.byC.map(c=>[c.n,c.nb,cn(c.ht),cn(c.ttc)])],byA:[['Article','Quantité','CA HT','Marge'],...R.byA.map(a=>[a.n,r2(a.q),cn(a.ht),cn(a.ht-a.c)])],age:[['Client','Non échu','1-30 j','31-60 j','61-90 j','+90 j'],...R.age.map(a=>[a.n,...a.v.map(cn)])]};saveFile('rapport-'+d.r+'.csv',csv(M[d.r]))},
- logout:async()=>{try{await api('logout',{})}catch(e){}me=null;for(const k of K)S[k]=k==='cfg'?{...DEF,cnt:{}}:[];showLogin()},
+ socs:()=>pickSoc(0),
+ socOpen:async d=>{if(+d.id===SID){closeDlg();return}try{await openSoc(d.id);toast('Société « '+SOC+' » ouverte')}catch(x){toast(String(x))}},
+ socRen:d=>{const o=openDlg(`<h2>Renommer la société</h2><form id="srf"><label>Nouveau nom<input name="nom" maxlength="120" required value="${esc(d.n)}"></label><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="pri">Renommer</button></div></form>`,'sm');
+  o.querySelector('#srf').onsubmit=async e=>{e.preventDefault();try{const j=await api('socren',{id:+d.id,nom:e.target.nom.value});o.remove();if(+d.id===SID)await srvLoad();refreshSocs(j.socs)}catch(x){toast(String(x))}}},
+ socDel:d=>{const o=openDlg(`<h2>Supprimer la société « ${esc(d.n)} »</h2><p>Tous ses clients, articles, pièces, règlements et paramètres seront effacés définitivement. Ouvrez-la et téléchargez une sauvegarde avant si besoin.</p><form id="sdf"><label>Mot de passe de votre compte<input name="p" type="password" required autocomplete="current-password"></label><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="dan">Supprimer définitivement</button></div></form>`,'sm');
+  o.querySelector('#sdf').onsubmit=async e=>{e.preventDefault();try{const j=await api('socdel',{id:+d.id,pass:e.target.p.value});o.remove();toast('Société supprimée');if(+d.id===SID){SID=0;sessionStorage.removeItem('gc_sid');showSocs(j.socs,1)}else refreshSocs(j.socs)}catch(x){toast(String(x))}}},
+ logout:async()=>{try{await api('logout',{})}catch(e){}me=null;SID=0;sessionStorage.removeItem('gc_sid');{const x=document.getElementById('socsel');if(x)x.remove()}$('#ovs').innerHTML='';for(const k of K)S[k]=k==='cfg'?{...DEF,cnt:{}}:[];showLogin()},
  pwd:()=>{const o=openDlg(`<h2>Changer mon mot de passe</h2><form id="pwf"><div class="grid"><label>Nouveau mot de passe<input name="p" type="password" minlength="8" required autocomplete="new-password"></label><label>Confirmer<input name="p2" type="password" minlength="8" required autocomplete="new-password"></label></div><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="pri">Enregistrer</button></div></form>`,'sm');
   o.querySelector('#pwf').onsubmit=async e=>{e.preventDefault();const f=e.target;if(f.p.value!==f.p2.value)return toast('Les deux mots de passe sont différents');try{await api('pwd',{pass:f.p.value});toast('Mot de passe modifié');closeDlg()}catch(x){toast(String(x))}}},
  users:async()=>{let L;try{L=(await api('users')).users}catch(e){return toast(String(e))}
   const o=openDlg(`<h2>Utilisateurs</h2>${tbl([['Identifiant'],['Rôle'],['']],L.map(u=>`<tr><td>${esc(u.login)}</td><td>${+u.admin?'Administrateur':'Utilisateur'}</td><td class="n">${u.login===me.login?'':`<button data-a="udel" data-id="${u.id}" class="dan">Supprimer</button>`}</td></tr>`))}<h2>Ajouter un utilisateur</h2><form id="uf"><div class="grid"><label>Identifiant<input name="login" required></label><label>Mot de passe (8 caractères min.)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><label>Rôle<select name="admin"><option value="">Utilisateur</option><option value="1">Administrateur</option></select></label></div><div class="bar"><span class="sp"></span><button type="button" data-a="close">Fermer</button><button class="pri">Ajouter</button></div></form>`);
   o.querySelector('#uf').onsubmit=async e=>{e.preventDefault();const d=formObj(e.target);try{await api('user',{login:d.login,pass:d.pass,admin:!!d.admin});toast('Utilisateur ajouté');o.remove();A.users()}catch(x){toast(String(x))}}},
- delacc:()=>{const o=openDlg(`<h2>Supprimer mon compte</h2><p>Toutes les données de ce compte seront effacées définitivement. Téléchargez une sauvegarde avant si besoin.</p><form id="daf"><label>Mot de passe<input name="p" type="password" required autocomplete="current-password"></label><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="dan">Supprimer définitivement</button></div></form>`,'sm');o.querySelector('#daf').onsubmit=async e=>{e.preventDefault();try{await api('delaccount',{pass:e.target.p.value});me=null;for(const k of K)S[k]=k==='cfg'?{...DEF,cnt:{}}:[];$('#ovs').innerHTML='';showLogin('Compte supprimé.')}catch(x){toast(String(x))}}},
+ delacc:()=>{const o=openDlg(`<h2>Supprimer mon compte</h2><p>Toutes les sociétés et toutes les données de ce compte seront effacées définitivement. Téléchargez une sauvegarde avant si besoin.</p><form id="daf"><label>Mot de passe<input name="p" type="password" required autocomplete="current-password"></label><div class="bar"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="dan">Supprimer définitivement</button></div></form>`,'sm');o.querySelector('#daf').onsubmit=async e=>{e.preventDefault();try{await api('delaccount',{pass:e.target.p.value});me=null;for(const k of K)S[k]=k==='cfg'?{...DEF,cnt:{}}:[];$('#ovs').innerHTML='';showLogin('Compte supprimé.')}catch(x){toast(String(x))}}},
  udel:d=>ask('Supprimer cet utilisateur ?','Supprimer',async()=>{try{await api('user',{id:+d.id,delete:1});$('#ovs').lastElementChild.remove();A.users()}catch(x){toast(String(x))}}),
  backup:()=>saveFile('sauvegarde-gestion-'+today()+'.json',JSON.stringify(S)),
  copyBackup:async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Sauvegarde copiée dans le presse-papiers')}catch(e){toast('Copie refusée par le navigateur')}},

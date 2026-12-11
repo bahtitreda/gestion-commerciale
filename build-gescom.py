@@ -9,5 +9,5 @@ s = s.replace(a, '<meta name="robots" content="noindex">\n<style>' + ff + '</sty
 dst = os.path.join(root, 'web/gescom')
 open(os.path.join(dst, 'index.html'), 'w', encoding='utf-8').write(s)
 for d in ('lib', 'fonts'):
-    shutil.copytree(os.path.join(root, 'app', d), os.path.join(dst, d), dirs_exist_ok=True)
+    shutil.copytree(os.path.join(root, 'web', d), os.path.join(dst, d), dirs_exist_ok=True)
 print('ok', len(s))

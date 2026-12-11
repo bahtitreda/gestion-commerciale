@@ -2,10 +2,12 @@
 // Installation de Gestion Commerciale (à ouvrir une seule fois : https://votre-site/gescom/install.php)
 declare(strict_types=1);
 require __DIR__ . '/db.php';
-$cfgOk = is_file(__DIR__ . '/config.php');
+$GC_CFG = getenv('GESCOM_CONFIG') ?: dirname(__DIR__, 2) . '/gescom_config.php';   // hors de public_html (voir api.php)
+if (!is_file($GC_CFG) && is_file(__DIR__ . '/config.php')) $GC_CFG = __DIR__ . '/config.php';
+$cfgOk = is_file($GC_CFG);
 $msg = ''; $ok = false; $nb = 0; $pdo = null;
 if ($cfgOk) {
-    require __DIR__ . '/config.php';
+    require $GC_CFG;
     try { $pdo = gc_db(); gc_schema($pdo); $nb = (int)$pdo->query('SELECT COUNT(*) FROM gc_users')->fetchColumn(); }
     catch (Throwable $e) { $msg = 'Connexion à MySQL impossible : ' . $e->getMessage(); }
 }
@@ -35,7 +37,8 @@ if ($adminSeul && $_SERVER['REQUEST_METHOD'] === 'POST') {
         gc_schema($pdo);
         $pdo->prepare('INSERT INTO gc_users (login, hash, admin) VALUES (?, ?, 1)')->execute([$login, password_hash($apass, PASSWORD_DEFAULT)]);
         $cfg = "<?php\n// Fichier créé par install.php - ne pas publier\ndefine('GC_DSN', " . var_export($dsn, true) . ");\ndefine('GC_USER', " . var_export($user, true) . ");\ndefine('GC_PASS', " . var_export($pass, true) . ");\n";
-        if (file_put_contents(__DIR__ . '/config.php', $cfg) === false) throw new Exception('Impossible d\'écrire config.php : vérifiez les droits d\'écriture du dossier gescom.');
+        if (@file_put_contents($GC_CFG, $cfg) !== false) @chmod($GC_CFG, 0600);
+        elseif (file_put_contents(__DIR__ . '/config.php', $cfg) === false) throw new Exception('Impossible d\'écrire config.php : vérifiez les droits d\'écriture du dossier gescom.');
         $ok = true;
     } catch (Throwable $e) {
         $msg = $e instanceof PDOException ? 'Connexion à MySQL impossible : ' . $e->getMessage() : $e->getMessage();

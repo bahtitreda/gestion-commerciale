@@ -5,8 +5,14 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-if (!is_file(__DIR__ . '/config.php')) { http_response_code(503); echo json_encode(['err' => 'install']); exit; }
-require __DIR__ . '/config.php';
+// La configuration (mot de passe MySQL) est gardée HORS de public_html, comme pour la compta et gestion :
+// <domaine>/gescom_config.php. Un redéploiement Git du site efface tout ce qui n'est pas dans le dépôt ;
+// ce fichier-là n'est jamais touché. Un ancien gescom/config.php est recopié là-bas automatiquement.
+$GC_CFG = getenv('GESCOM_CONFIG') ?: dirname(__DIR__, 2) . '/gescom_config.php';
+if (!is_file($GC_CFG) && is_file(__DIR__ . '/config.php') && @copy(__DIR__ . '/config.php', $GC_CFG)) @chmod($GC_CFG, 0600);
+if (!is_file($GC_CFG)) $GC_CFG = __DIR__ . '/config.php';
+if (!is_file($GC_CFG)) { http_response_code(503); echo json_encode(['err' => 'install']); exit; }
+require $GC_CFG;
 require __DIR__ . '/db.php';
 
 session_name('gescom');

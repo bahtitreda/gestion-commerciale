@@ -19,7 +19,7 @@ Utilisation
   et deux pièces ne peuvent pas recevoir le même numéro.
 
 Mise à jour
-- Remplacez les fichiers index.html, api.php, db.php, install.php, lib/ et fonts/ . Ne touchez pas à config.php
+- Remplacez les fichiers index.html, api.php, db.php, install.php, lib/ et fonts/ . Ne touchez pas à config.php (la configuration est aussi gardée hors du site, dans gescom_config.php, à côté de public_html)
   (il contient l'accès à votre base) ; vos données restent dans MySQL.
 
 Prérequis : PHP 8.1 ou plus récent avec PDO MySQL (standard chez la plupart des hébergeurs), HTTPS conseillé.

@@ -11,14 +11,15 @@ Installation sur votre hébergement
 5. Ouvrez https://votre-site/gescom/ et connectez-vous.
 
 Utilisation
-- Paramètres > Compte et utilisateurs : ajouter des utilisateurs, changer de mot de passe, se déconnecter.
-- Paramètres > Sauvegarde : télécharger régulièrement une sauvegarde JSON (elle s'importe aussi dans
-  la version Windows : Fichier > Importer une sauvegarde de la version web).
+- Plusieurs sociétés par compte : bouton « Sociétés » du ruban (ou cliquer sur le nom de la société) pour
+  ouvrir, créer, renommer ou supprimer une société. Chaque société a ses propres données et sa numérotation.
+- Paramètres > Mon compte : changer de mot de passe, se déconnecter.
+- Paramètres > Sauvegarde : télécharger régulièrement une sauvegarde JSON de chaque société.
 - Plusieurs postes peuvent travailler en même temps : les écrans se mettent à jour toutes les 20 secondes,
   et deux pièces ne peuvent pas recevoir le même numéro.
 
 Mise à jour
-- Remplacez les fichiers index.html, api.php, db.php, lib/ et fonts/ . Ne touchez pas à config.php
+- Remplacez les fichiers index.html, api.php, db.php, install.php, lib/ et fonts/ . Ne touchez pas à config.php
   (il contient l'accès à votre base) ; vos données restent dans MySQL.
 
 Prérequis : PHP 8.1 ou plus récent avec PDO MySQL (standard chez la plupart des hébergeurs), HTTPS conseillé.

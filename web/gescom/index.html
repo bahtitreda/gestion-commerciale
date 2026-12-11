@@ -97,7 +97,7 @@ main{padding:12px 24px;max-width:none;width:100%;flex:1}
 .desk h3{font-weight:400;font-size:16px;margin:0 0 2px;color:#2b3644}
 .desk .sec{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 .desk .sec h3{grid-column:1/-1}
-.tile{position:relative;display:flex;align-items:center;gap:14px;--th:clamp(42px,calc((100vh - var(--deskTop,330px) - 54px)/6),130px);height:var(--th);padding:0 14px min(24px,34%);white-space:normal;line-height:1.2;border:0;border-radius:0;color:#fff;text-align:left;font-size:16px;font-weight:400;cursor:pointer;overflow:hidden;min-height:0}
+.tile{position:relative;display:flex;align-items:center;gap:14px;--th:var(--dth,clamp(42px,calc((100vh - 330px - 54px)/6),130px));height:var(--th);padding:0 14px min(24px,34%);white-space:normal;line-height:1.2;border:0;border-radius:0;color:#fff;text-align:left;font-size:16px;font-weight:400;cursor:pointer;overflow:hidden;min-height:0}
 .tile.big{grid-column:span 2}
 .tile:not(.big){justify-content:center}
 .tile svg{height:calc(var(--th)*.4);width:auto;flex:none}
@@ -399,11 +399,15 @@ function route(){
  const ae=document.activeElement,aid=ae&&ae.id,pos=ae&&ae.selectionStart;
  $('#main').innerHTML=(mode==='local'?'<div class="banner">La base en ligne n’est pas disponible ici : vos données sont gardées dans ce navigateur seulement. Pensez à faire une sauvegarde dans Paramètres.</div>':'')+V[view]();
  if(aid){const e=document.getElementById(aid);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
- fitRibbon();newsOnce();if(view!=='bureau')wtAdd('v:'+view,VNAME[view]||view);else wtDraw()
+ fitRibbon();fitDesk();newsOnce();if(view!=='bureau')wtAdd('v:'+view,VNAME[view]||view);else wtDraw()
 }
 function fitRibbon(){const h=document.documentElement,n=document.querySelector('nav.side');if(n){h.classList.remove('f1','f2','f3','f4','f5');for(const c of ['f1','f2','f3','f4','f5']){if(n.scrollWidth<=n.clientWidth+1)break;h.classList.add(c)}}
  const dk=document.querySelector('.desk h3');if(dk)h.style.setProperty('--deskTop',Math.round(dk.getBoundingClientRect().bottom+scrollY+10)+'px')}
-let frT;window.addEventListener('resize',()=>{clearTimeout(frT);frT=setTimeout(fitRibbon,80)});
+function fitDesk(){const d=document.querySelector('.desk');if(!d)return;const top=d.getBoundingClientRect().top+scrollY,sb=(document.getElementById('sbar')||{}).offsetHeight||0,avail=innerHeight-top-sb-10;
+ d.style.setProperty('--dth','100px');const h1=d.getBoundingClientRect().height;d.style.setProperty('--dth','60px');const h2=d.getBoundingClientRect().height,k=(h1-h2)/40;if(k<=0){d.style.removeProperty('--dth');return}
+ const th=Math.max(40,Math.min(130,Math.floor((avail-(h2-60*k))/k)));d.style.setProperty('--dth',th+'px')}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitDesk());
+let frT;window.addEventListener('resize',()=>{clearTimeout(frT);frT=setTimeout(()=>{fitRibbon();fitDesk()},80)});
 window.addEventListener('hashchange',route);
 
 

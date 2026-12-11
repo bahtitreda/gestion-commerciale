@@ -171,7 +171,8 @@ switch ($a) {
         $pdo->beginTransaction();
         $ret = [];
         // numérotation : deux postes de la même société ne peuvent pas obtenir le même numéro
-        if ($k === 'docs' && preg_match('/^([A-Z]{2})-(\d{4})-(\d+)$/', (string)($o['no'] ?? ''), $m)) {
+        if ($k === 'docs' && !str_starts_with((string)($o['no'] ?? ''), 'PROV-') && preg_match('/^(.*\D)(\d+)$/u', (string)($o['no'] ?? ''), $m)) {
+            $pl = strlen($m[1]);
             $st = $pdo->prepare('SELECT id, data FROM gc_srows WHERE sid = ? AND coll = ?' . gc_lock());
             $st->execute([$sid, 'docs']);
             $max = 0; $dup = false;
@@ -180,9 +181,9 @@ switch ($a) {
                 $d = json_decode($row['data'], true);
                 $no = (string)($d['no'] ?? '');
                 if ($no === $o['no']) $dup = true;
-                if (str_starts_with($no, $m[1] . '-' . $m[2] . '-')) $max = max($max, (int)substr($no, 8));
+                if (str_starts_with($no, $m[1]) && preg_match('/^\d+$/', substr($no, $pl))) $max = max($max, (int)substr($no, $pl));
             }
-            if ($dup) { $o['no'] = sprintf('%s-%s-%04d', $m[1], $m[2], $max + 1); $ret['no'] = $o['no']; }
+            if ($dup) { $o['no'] = $m[1] . str_pad((string)($max + 1), strlen($m[2]), '0', STR_PAD_LEFT); $ret['no'] = $o['no']; }
         }
         // le nom de la société suit celui des paramètres
         if ($k === 'cfg' && trim((string)($o['name'] ?? '')) !== '') $pdo->prepare('UPDATE gc_societes SET nom = ? WHERE id = ?')->execute([mb_substr(trim((string)$o['name']), 0, 120), $sid]);

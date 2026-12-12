@@ -20,6 +20,8 @@ session_set_cookie_params(['lifetime' => 0, 'path' => dirname($_SERVER['SCRIPT_N
 session_start();
 
 function out($d, int $code = 200): never { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
+// facture, acompte ou avoir validé : numéro définitif + empreinte SHA-256 (art. 145 du CGI)
+function gc_validee($d): bool { return is_array($d) && !empty($d['hash']) && (int)($d['seq'] ?? 0) > 0 && !str_starts_with((string)($d['no'] ?? ''), 'PROV-'); }
 function body(): array { $j = json_decode(file_get_contents('php://input') ?: '{}', true); return is_array($j) ? $j : []; }
 
 $a = $_GET['a'] ?? '';
@@ -176,6 +178,19 @@ switch ($a) {
         if (!in_array($k, $KEYS, true) || !is_array($o) || empty($o['id']) || strlen((string)$o['id']) > 64) out(['err' => 'Données invalides'], 400);
         $pdo->beginTransaction();
         $ret = [];
+        // une pièce validée ne peut plus être modifiée (seuls les suivis : envoi, export, statut DGI…)
+        if ($k === 'docs') {
+            $st = $pdo->prepare('SELECT data FROM gc_srows WHERE sid = ? AND coll = ? AND id = ?' . gc_lock());
+            $st->execute([$sid, 'docs', (string)$o['id']]);
+            $old = json_decode((string)$st->fetchColumn(), true);
+            if (gc_validee($old)) {
+                foreach (['type', 'no', 'date', 'pid', 'seq', 'val', 'lines', 'port', 'tport', 'idt', 'hash'] as $f) {
+                    if ($f === 'hash' && !empty($old['_rn'])) continue; // empreinte recalculée après renumérotation d'un doublon
+                    if (($old[$f] ?? null) != ($o[$f] ?? null)) { $pdo->rollBack(); out(['err' => 'Pièce validée : elle ne peut plus être modifiée. Pour corriger une facture, établissez un avoir.'], 409); }
+                }
+            }
+            unset($o['_rn']);
+        }
         // numérotation : deux postes de la même société ne peuvent pas obtenir le même numéro
         if ($k === 'docs' && !str_starts_with((string)($o['no'] ?? ''), 'PROV-') && preg_match('/^(.*\D)(\d+)$/u', (string)($o['no'] ?? ''), $m)) {
             $pl = strlen($m[1]);
@@ -189,7 +204,7 @@ switch ($a) {
                 if ($no === $o['no']) $dup = true;
                 if (str_starts_with($no, $m[1]) && preg_match('/^\d+$/', substr($no, $pl))) $max = max($max, (int)substr($no, $pl));
             }
-            if ($dup) { $o['no'] = $m[1] . str_pad((string)($max + 1), strlen($m[2]), '0', STR_PAD_LEFT); $ret['no'] = $o['no']; }
+            if ($dup) { $o['no'] = $m[1] . str_pad((string)($max + 1), strlen($m[2]), '0', STR_PAD_LEFT); $ret['no'] = $o['no']; if (!empty($o['hash'])) $o['_rn'] = 1; }
         }
         // le nom de la société suit celui des paramètres
         if ($k === 'cfg' && trim((string)($o['name'] ?? '')) !== '') $pdo->prepare('UPDATE gc_societes SET nom = ? WHERE id = ?')->execute([mb_substr(trim((string)$o['name']), 0, 120), $sid]);
@@ -200,6 +215,11 @@ switch ($a) {
     case 'del':
         $b = body(); $k = (string)($b['k'] ?? '');
         if (!in_array($k, $KEYS, true)) out(['err' => 'Données invalides'], 400);
+        if ($k === 'docs') {
+            $st = $pdo->prepare('SELECT data FROM gc_srows WHERE sid = ? AND coll = ? AND id = ?');
+            $st->execute([$sid, 'docs', (string)($b['id'] ?? '')]);
+            if (gc_validee(json_decode((string)$st->fetchColumn(), true))) out(['err' => 'Pièce validée : elle ne peut pas être supprimée (conservation obligatoire). Établissez un avoir.'], 409);
+        }
         $pdo->prepare('DELETE FROM gc_srows WHERE sid = ? AND coll = ? AND id = ?')->execute([$sid, $k, (string)($b['id'] ?? '')]);
         out(['rev' => bump($pdo, $sid)]);
     case 'import':   // restauration d'une sauvegarde JSON dans la société ouverte

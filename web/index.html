@@ -188,6 +188,7 @@ fieldset.fin{border:1px solid var(--ln);border-radius:4px;margin:8px 0;padding:4
 .pback{display:flex;align-items:center;gap:12px;margin-bottom:6px}.pback button svg{width:16px;height:16px;vertical-align:-3px}
 .numt{border-collapse:collapse;width:100%}.numt th{text-align:left;font-size:12px;color:#555;padding:4px 6px;border-bottom:2px solid #333}.numt td{padding:3px 6px;border-bottom:1px solid #e2e6ea}.numt td input,.numt td select{min-height:30px}.numt td input[name^=pre_]{width:110px}.numt tr.grp td{background:#f1f3f5;font-weight:700;font-size:12px}.numt .nprev{font-family:monospace;font-size:13px;white-space:nowrap}.numt svg{width:14px;height:14px;vertical-align:-2px;color:#8a6d00}
 .edal{margin:0 0 10px;border:1px solid #e0c36b;background:#fff8e1;padding:6px 8px;font-size:13px;display:flex;flex-direction:column;gap:3px}.edal .block{color:#b3261e;font-weight:600}
+.t-wa{color:#a15c00}.efchk{list-style:none;margin:0;padding:0}.efchk li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #e3e3e3}.efchk li:last-child{border-bottom:0}.efchk p{margin:2px 0 6px}.efi{flex:0 0 26px;height:26px;border-radius:50%;border:2px solid currentColor;display:flex;align-items:center;justify-content:center;font-weight:800}.efcl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.efintro p{margin:0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -718,7 +719,7 @@ function mentions(d){const b=[],a=[],c=S.cfg;
  if(!String(c.addr||'').trim())a.push('adresse de votre société');
  if(!String(c.pat||'').trim())a.push('numéro de patente');
  if(!String(c.rc||'').trim())a.push('numéro de RC');
- const t=party(d);if(!t)b.push('Client');else{if(!t.addr&&!t.city)a.push('adresse du client');if(!iceOk(t.ice)&&t.name!=='Client comptoir')a.push('ICE du client (si entreprise)')}
+ const t=party(d);if(!t)b.push('Client');else{if(!t.addr&&!t.city)a.push('adresse du client');if(!iceOk(t.ice)&&t.name!=='Client comptoir'){if(T[d.type].s==='v'&&lon(c,'e_ice',0)&&(t.typ||'Professionnel')!=='Particulier')b.push('ICE du client « '+t.name+' » (15 chiffres), dans sa fiche (client professionnel)');else a.push('ICE du client (si entreprise)')}}
  if(!(d.lines||[]).length)b.push('Au moins une ligne');
  if(T[d.type].pay&&!d.mp)a.push('mode de paiement');
  return[b,a]}
@@ -734,9 +735,13 @@ async function valider(d,silent){
  if(last&&d.date<last)return{err:`La date (${fd(d.date)}) est antérieure à la dernière ${T[d.type].n.toLowerCase()} validée (${fd(last)}). La numérotation doit rester chronologique : changez la date.`};
  if(!window.crypto||!crypto.subtle)return{err:'Validation impossible : ouvrez le logiciel en HTTPS (connexion sécurisée).'};
  const ch=chain(),prev=ch[ch.length-1];d=clean(d);
- d.no=nextNo(d.type,d.date);d.seq=prev?num(prev.seq)+1:1;d.val=new Date().toISOString();d.st='Validée';d.hash=await sha((prev?prev.hash:'')+'\n'+contenu(d));
+ d.no=nextNo(d.type,d.date);d.seq=prev?num(prev.seq)+1:1;d.val=new Date().toISOString();d.st='Validée';d.idt=idts(d);d.hash=await sha((prev?prev.hash:'')+'\n'+contenu(d));
  put('docs',d);const c=S.clients.find(x=>x.id===d.pid);if(isP(c))put('clients',{...c,prospect:'Non'});
  return{d,av}}
+// identités figées à la validation (facture électronique : le client et le vendeur tels qu'au jour de la facture)
+const IDK=['name','addr','city','ice','ifi','rc','pat','cnss','tel','email','rib'];
+const pick=o=>Object.fromEntries(IDK.filter(k=>o&&String(o[k]??'').trim()!=='').map(k=>[k,String(o[k]).trim()]));
+function idts(d){const t=party(d)||{};return{v:pick(S.cfg),c:{...pick(t),typ:t.typ||'Professionnel'}}}
 async function rehash(d){const prev=chain().filter(x=>num(x.seq)<num(d.seq)).pop();d.hash=await sha((prev?prev.hash:'')+'\n'+contenu(d));put('docs',d)}
 async function verifier(){const err=[];let prec='';
  for(const p of chain()){const h=await sha(prec+'\n'+contenu(p));if(h!==p.hash)err.push(T[p.type].n+' '+p.no+' : contenu modifié après validation (ou chaîne rompue)');prec=p.hash}
@@ -873,16 +878,18 @@ function fecCsv(L){const cl=v=>{v=String(v??'');return/[;"\n\r]/.test(v)?'"'+v.r
 function desequilibres(L){const g={};for(const e of L){g[e.num]=g[e.num]||[0,0];g[e.num][0]+=e.d;g[e.num][1]+=e.cr}return Object.entries(g).filter(([k,v])=>Math.abs(v[0]-v[1])>0.005).map(([k,v])=>k+' : débit '+mp(v[0])+' ≠ crédit '+mp(v[1]))}
 
 /* ---------- facture électronique UBL 2.1 (provisoire : spécifications DGI non publiées) ---------- */
-function ubl(p){const s=S.cfg,t=party(p)||{},av=p.type==='AV',tt=tot(p),cur=s.curr||'MAD',x=v=>esc(v),A=v=>r2(num(v)).toFixed(2),ca=`currencyID="${x(cur)}"`;
- const party_=(b,n,ad,ci,ice,idf,rc,tel,em)=>`<cac:${b}><cac:Party>${ice?`<cac:PartyIdentification><cbc:ID schemeID="ICE">${x(ice)}</cbc:ID></cac:PartyIdentification>`:''}${rc?`<cac:PartyIdentification><cbc:ID schemeID="RC">${x(rc)}</cbc:ID></cac:PartyIdentification>`:''}<cac:PartyName><cbc:Name>${x(n)}</cbc:Name></cac:PartyName><cac:PostalAddress><cbc:StreetName>${x(ad)}</cbc:StreetName><cbc:CityName>${x(ci)}</cbc:CityName><cac:Country><cbc:IdentificationCode>MA</cbc:IdentificationCode></cac:Country></cac:PostalAddress>${idf?`<cac:PartyTaxScheme><cbc:CompanyID schemeID="IF">${x(idf)}</cbc:CompanyID><cac:TaxScheme><cbc:ID>TVA</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>`:''}<cac:PartyLegalEntity><cbc:RegistrationName>${x(n)}</cbc:RegistrationName>${ice?`<cbc:CompanyID schemeID="ICE">${x(ice)}</cbc:CompanyID>`:''}</cac:PartyLegalEntity>${tel||em?`<cac:Contact>${tel?`<cbc:Telephone>${x(tel)}</cbc:Telephone>`:''}${em?`<cbc:ElectronicMail>${x(em)}</cbc:ElectronicMail>`:''}</cac:Contact>`:''}</cac:Party></cac:${b}>`;
+// identifiant unique stable (format UUID) dérivé de l'id interne de la pièce
+function uuidOf(id){let h='';for(let k=0;k<4;k++){let x=(2166136261^Math.imul(k+1,374761393))>>>0;for(const c of String(id||''))x=Math.imul(x^c.charCodeAt(0),16777619);h+=(x>>>0).toString(16).padStart(8,'0')}return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-a'+h.slice(17,20)+'-'+h.slice(20,32)}
+function ubl(p){const s=p.idt?.v||S.cfg,t=p.idt?.c||party(p)||{},av=p.type==='AV',tt=tot(p),cur=s.curr||'MAD',x=v=>esc(v),A=v=>r2(num(v)).toFixed(2),ca=`currencyID="${x(cur)}"`;
+ const party_=(b,n,ad,ci,ice,idf,rc,tel,em,pat)=>`<cac:${b}><cac:Party>${ice?`<cac:PartyIdentification><cbc:ID schemeID="ICE">${x(ice)}</cbc:ID></cac:PartyIdentification>`:''}${rc?`<cac:PartyIdentification><cbc:ID schemeID="RC">${x(rc)}</cbc:ID></cac:PartyIdentification>`:''}${pat?`<cac:PartyIdentification><cbc:ID schemeID="TP">${x(pat)}</cbc:ID></cac:PartyIdentification>`:''}<cac:PartyName><cbc:Name>${x(n)}</cbc:Name></cac:PartyName><cac:PostalAddress><cbc:StreetName>${x(ad)}</cbc:StreetName><cbc:CityName>${x(ci)}</cbc:CityName><cac:Country><cbc:IdentificationCode>MA</cbc:IdentificationCode></cac:Country></cac:PostalAddress>${idf?`<cac:PartyTaxScheme><cbc:CompanyID schemeID="IF">${x(idf)}</cbc:CompanyID><cac:TaxScheme><cbc:ID>TVA</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>`:''}<cac:PartyLegalEntity><cbc:RegistrationName>${x(n)}</cbc:RegistrationName>${ice?`<cbc:CompanyID schemeID="ICE">${x(ice)}</cbc:CompanyID>`:''}</cac:PartyLegalEntity>${tel||em?`<cac:Contact>${tel?`<cbc:Telephone>${x(tel)}</cbc:Telephone>`:''}${em?`<cbc:ElectronicMail>${x(em)}</cbc:ElectronicMail>`:''}</cac:Contact>`:''}</cac:Party></cac:${b}>`;
  const cat=k=>`<cac:TaxCategory><cbc:ID>${num(k)?'S':'Z'}</cbc:ID><cbc:Percent>${num(k)}</cbc:Percent><cac:TaxScheme><cbc:ID>TVA</cbc:ID></cac:TaxScheme></cac:TaxCategory>`;
  const code={'Espèces':'10','Chèque':'20','Virement':'30','Carte bancaire':'48','Prélèvement':'49','Effet / traite':'23'}[mType(p.mp)]||'1';
  const orig=S.docs.find(y=>y.id===p.orig),root=av?'CreditNote':'Invoice',paid_=paid(p),port=num(p.port);
  return`<?xml version="1.0" encoding="UTF-8"?>
 <${root} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${root}-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
-<cbc:UBLVersionID>2.1</cbc:UBLVersionID><cbc:CustomizationID>urn:ma:dgi:facture-electronique:provisoire</cbc:CustomizationID><cbc:ID>${x(p.no)}</cbc:ID><cbc:IssueDate>${x(p.date)}</cbc:IssueDate>${!av&&p.ech?`<cbc:DueDate>${x(p.ech)}</cbc:DueDate>`:''}<cbc:${av?'CreditNoteTypeCode':'InvoiceTypeCode'}>${av?'381':p.type==='AC'?'386':'380'}</cbc:${av?'CreditNoteTypeCode':'InvoiceTypeCode'}>${p.note?`<cbc:Note>${x(p.note)}</cbc:Note>`:''}${p.hash?`<cbc:Note>Empreinte SHA-256 : ${x(p.hash)}</cbc:Note>`:''}<cbc:DocumentCurrencyCode>${x(cur)}</cbc:DocumentCurrencyCode>${p.ref?`<cac:OrderReference><cbc:ID>${x(p.ref)}</cbc:ID></cac:OrderReference>`:''}${av&&orig?`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${x(orig.no)}</cbc:ID><cbc:IssueDate>${x(orig.date)}</cbc:IssueDate></cac:InvoiceDocumentReference></cac:BillingReference>`:''}
-${party_('AccountingSupplierParty',s.name,s.addr,s.city,s.ice,s.ifi,s.rc,s.tel,s.email)}
-${party_('AccountingCustomerParty',t.name,t.addr,t.city,t.ice,t.ifi,'',t.tel,t.email)}
+<cbc:UBLVersionID>2.1</cbc:UBLVersionID><cbc:CustomizationID>urn:ma:dgi:facture-electronique:provisoire</cbc:CustomizationID><cbc:ProfileID>${(t.typ||'Professionnel')==='Particulier'?'B2C':'B2B'}</cbc:ProfileID><cbc:ID>${x(p.no)}</cbc:ID><cbc:UUID>${x(uuidOf(p.id))}</cbc:UUID><cbc:IssueDate>${x(p.date)}</cbc:IssueDate>${!av&&p.ech?`<cbc:DueDate>${x(p.ech)}</cbc:DueDate>`:''}<cbc:${av?'CreditNoteTypeCode':'InvoiceTypeCode'}>${av?'381':p.type==='AC'?'386':'380'}</cbc:${av?'CreditNoteTypeCode':'InvoiceTypeCode'}>${p.note?`<cbc:Note>${x(p.note)}</cbc:Note>`:''}${p.hash?`<cbc:Note>Empreinte SHA-256 : ${x(p.hash)}</cbc:Note>`:''}<cbc:DocumentCurrencyCode>${x(cur)}</cbc:DocumentCurrencyCode>${p.ref?`<cac:OrderReference><cbc:ID>${x(p.ref)}</cbc:ID></cac:OrderReference>`:''}${av&&orig?`<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${x(orig.no)}</cbc:ID><cbc:IssueDate>${x(orig.date)}</cbc:IssueDate></cac:InvoiceDocumentReference></cac:BillingReference>`:''}
+${party_('AccountingSupplierParty',s.name,s.addr,s.city,s.ice,s.ifi,s.rc,s.tel,s.email,s.pat)}
+${party_('AccountingCustomerParty',t.name,t.addr,t.city,t.ice,t.ifi,t.rc,t.tel,t.email)}
 ${p.mp?`<cac:PaymentMeans><cbc:PaymentMeansCode name="${x(p.mp)}">${code}</cbc:PaymentMeansCode>${s.rib?`<cac:PayeeFinancialAccount><cbc:ID>${x(String(s.rib).replace(/\s/g,''))}</cbc:ID></cac:PayeeFinancialAccount>`:''}</cac:PaymentMeans>`:''}${port?`<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Frais de port</cbc:AllowanceChargeReason><cbc:Amount ${ca}>${A(port)}</cbc:Amount>${cat(p.tport??s.tport)}</cac:AllowanceCharge>`:''}
 <cac:TaxTotal><cbc:TaxAmount ${ca}>${A(tt.tva)}</cbc:TaxAmount>${Object.entries(tt.tv).map(([k,v])=>`<cac:TaxSubtotal><cbc:TaxableAmount ${ca}>${A(v.b)}</cbc:TaxableAmount><cbc:TaxAmount ${ca}>${A(v.t)}</cbc:TaxAmount>${cat(k)}</cac:TaxSubtotal>`).join('')}</cac:TaxTotal>
 <cac:LegalMonetaryTotal><cbc:LineExtensionAmount ${ca}>${A(tt.ht-port)}</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount ${ca}>${A(tt.ht)}</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount ${ca}>${A(tt.ttc)}</cbc:TaxInclusiveAmount>${port?`<cbc:ChargeTotalAmount ${ca}>${A(port)}</cbc:ChargeTotalAmount>`:''}${paid_>0?`<cbc:PrepaidAmount ${ca}>${A(paid_)}</cbc:PrepaidAmount>`:''}<cbc:PayableAmount ${ca}>${A(tt.ttc-paid_)}</cbc:PayableAmount></cac:LegalMonetaryTotal>
@@ -895,9 +902,10 @@ V.compta=()=>{const y=today().slice(0,4),dr=S.docs.filter(draft),nx=S.docs.filte
  <h2>Exporter les écritures</h2><form id="cpf" class="card"><p>Fichier CSV au format FEC (séparateur « ; »), importable dans votre comptabilité : journaux ventes ${esc(S.cfg.j_v)}, achats ${esc(S.cfg.j_a)}, banque ${esc(S.cfg.j_b)}, caisse ${esc(S.cfg.j_c)}, opérations diverses ${esc(S.cfg.j_o)}. ${nx} élément${nx>1?'s':''} pas encore exporté${nx>1?'s':''}.</p>
  <div class="grid"><label>Du<input type="date" name="du" value="${y}-01-01"></label><label>Au<input type="date" name="au" value="${today()}"></label>
  <label class="chk"><input type="checkbox" name="nw" checked> Seulement ce qui n’a pas encore été exporté</label><label class="chk"><input type="checkbox" name="v" checked> Ventes</label><label class="chk"><input type="checkbox" name="a" checked> Achats</label><label class="chk"><input type="checkbox" name="t" checked> Règlements</label></div>
- <div class="bar"><button type="button" data-a="genEcr">Génération des écritures…</button><span class="sp"></span><button type="button" data-a="ubls">XML UBL des factures de la période</button><button type="button" class="pri" data-a="expCompta">Exporter les écritures</button></div></form>
+ <div class="bar"><button type="button" data-a="genEcr">Génération des écritures…</button><span class="sp"></span><button type="button" data-a="ubls">XML UBL des factures (ZIP)</button><button type="button" class="pri" data-a="expCompta">Exporter les écritures</button></div></form>
  <h2>Intégrité des factures</h2><div class="card"><p>Chaque facture validée reçoit un numéro continu et une empreinte SHA-256 chaînée à la précédente : toute modification ultérieure est détectée.</p><div class="bar"><button data-a="integ">Vérifier maintenant</button></div><div id="integ"></div></div>
- <p class="note">Facturation électronique : le format UBL 2.1 est celui annoncé par la DGI ; les spécifications officielles ne sont pas encore publiées, ce fichier est donc provisoire. Les numéros de comptes et de journaux se règlent dans Paramètres.</p>`};
+ <h2>Facture électronique (DGI)</h2><div class="card"><p>Vérifiez si votre société est prête, téléchargez les XML et suivez l’envoi de chaque facture à la DGI.</p><div class="bar"><button class="pri" data-a="pSec" data-s="efact">${svg('shield')} Facture électronique…</button></div></div>
+ <p class="note">Les numéros de comptes et de journaux se règlent dans Réglages.</p>`};
 
 /* ---------- tableau de bord : alertes ---------- */
 function dash2(){const L=[],dr=S.docs.filter(draft).length,ab=abosDue().length,rl=relancesDues().length,rp=reapproList().length,ra=S.echanges.filter(e=>e.rappel&&e.rappel<=today()).length;
@@ -936,8 +944,8 @@ const A2={
  mkAbo:()=>{const src=clean(ED);$('#ovs').innerHTML='';editAbo(null,src)},
  editAbo:d=>editAbo(d.id),
  genAbos:()=>{const n=genAbos();toast(n+' facture'+(n>1?'s':'')+' créée'+(n>1?'s':'')+' en brouillon');vstate.vt='FA';location.hash='#ventes';route()},
- ubl:()=>{const d=S.docs.find(x=>x.id===ED.id)||ED;saveFile(d.no+'.xml',ubl(d))},
- ubls:async()=>{const f=formObj($('#cpf'));const L=S.docs.filter(d=>T[d.type].fac&&!draft(d)&&d.date>=f.du&&d.date<=f.au);if(!L.length)return toast('Aucune facture validée sur la période');for(const d of L.slice(0,50)){await saveFile(d.no+'.xml',ubl(d));await new Promise(r=>setTimeout(r,300))}if(L.length>50)toast('Les 50 premières factures ont été exportées : réduisez la période pour les suivantes')},
+ ubl:()=>{const d=S.docs.find(x=>x.id===ED.id)||ED;saveFile(d.no+'.xml',ubl(d));if(d.id&&!d.xml)put('docs',{...d,xml:today()})},
+ ubls:()=>{const f=formObj($('#cpf'));efZip(f.du,f.au)},
  expCompta:()=>{const f=formObj($('#cpf'));const L=ecritures(f.du,f.au,!!f.nw,!!f.v,!!f.a,!!f.t);if(!L.length)return toast('Aucune écriture à exporter');const bad=desequilibres(L);if(bad.length)toast('Attention, écritures déséquilibrées : '+bad[0]);
   saveFile('ecritures-'+f.du+'-'+f.au+'.csv',fecCsv(L));setTimeout(()=>ask('Marquer ces '+new Set(L.map(e=>e.src)).size+' pièces et règlements comme exportés ? Ils ne seront plus proposés au prochain export.','Marquer comme exportés',()=>{const dt=today();for(const src of new Set(L.map(e=>e.src))){const k=src.type?'docs':'regs';put(k,{...src,exp:dt})}toast('Éléments marqués comme exportés');route()}),400)},
  integ:async()=>{const box=$('#integ');box.innerHTML='<p>Vérification…</p>';if(!window.crypto||!crypto.subtle){box.innerHTML='<p class="t-al">Vérification impossible : ouvrez le logiciel en HTTPS.</p>';return}const r=await verifier();
@@ -1387,7 +1395,7 @@ Object.assign(IC,{image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circl
 let PSEC='';
 const PTILES=[
  ['Mes éditions',[['logo','image','Logo','Ajouter ou modifier mon logo et la couleur des documents'],['modeles','file','Modèles ventes','Modifier les modèles de mes devis, factures, bons de livraison…'],['mentions','pen','Mentions et loi 69-21','Modifier les mentions imprimées, liées au paiement et au retard de paiement']]],
- ['Ma facturation client',[['num','sort','Numérotation','Modifier la numérotation automatique de mes devis, factures, avoirs…'],['saisie','pen','Options saisie','Modifier mes options de saisie'],['alertes','check','Alertes saisie','Modifier les alertes de saisie'],['modes','card','Modes de paiement','Modifier mes modes et échéances de paiement']]],
+ ['Ma facturation client',[['num','sort','Numérotation','Modifier la numérotation automatique de mes devis, factures, avoirs…'],['saisie','pen','Options saisie','Modifier mes options de saisie'],['alertes','check','Alertes saisie','Modifier les alertes de saisie'],['modes','card','Modes de paiement','Modifier mes modes et échéances de paiement'],['efact','shield','Facture électronique','Préparer mes factures à la facture électronique de la DGI']]],
  ['Mon activité',[['coord','building','Coordonnées','Coordonnées de ma société (ICE, RC, IF, RIB…)'],['relances','mail','Mailing / Relance','Modifier mes e-mails d’envoi et mes relances client'],['exercice','cal','Exercice et stock','Modifier l’exercice, les dépôts et les catégories tarifaires'],['compta','ledger','Comptabilité','Modifier les comptes et les journaux (CGNC)']]],
  ['Mes données',[['sauv','save','Sauvegarde','Télécharger ou restaurer une sauvegarde'],['compte','user','Mon compte','Sociétés, mot de passe et déconnexion'],['zone','alert','Zone sensible','Données de démonstration, effacement']]]];
 const PT=Object.fromEntries(PTILES.flatMap(([,L])=>L.map(x=>[x[0],x])));
@@ -1499,9 +1507,67 @@ const A={
  udel:d=>ask('Supprimer cet utilisateur ?','Supprimer',async()=>{try{await api('user',{id:+d.id,delete:1});$('#ovs').lastElementChild.remove();A.users()}catch(x){toast(String(x))}}),
  backup:()=>saveFile('sauvegarde-gestion-'+today()+'.json',JSON.stringify(S)),
  copyBackup:async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Sauvegarde copiée dans le presse-papiers')}catch(e){toast('Copie refusée par le navigateur')}},
- wipe:()=>ask('Effacer définitivement toutes les données ? Faites une sauvegarde avant.','Tout effacer',()=>{for(const k of K)if(k!=='cfg')for(const x of[...S[k]])del(k,x.id);put('cfg',{...DEF,cnt:{}});toast('Données effacées');route()})
+ wipe:()=>ask('Effacer définitivement toutes les données ? Faites une sauvegarde avant. Les factures, acomptes et avoirs validés sont conservés (obligation légale) : pour tout supprimer, supprimez la société.','Tout effacer',()=>{let kept=0;for(const k of K)if(k!=='cfg')for(const x of[...S[k]]){if(k==='docs'&&locked(x)){kept++;continue}del(k,x.id)}put('cfg',{...DEF,cnt:S.cfg.cnt||{}});toast('Données effacées'+(kept?' ('+kept+' pièce'+(kept>1?'s':'')+' validée'+(kept>1?'s':'')+' conservée'+(kept>1?'s':'')+')':''));route()})
 };
-Object.assign(A,A2,A3,A4);
+/* ---------- facture électronique (DGI, art. 145-IX du CGI) : préparation ---------- */
+// ZIP sans compression (aucune bibliothèque nécessaire)
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){const en=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+ for(const f of files){const nm=en.encode(f.name),da=typeof f.data==='string'?en.encode(f.data):f.data,crc=crc32(da);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,crc,true);h.setUint32(18,da.length,true);h.setUint32(22,da.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+  parts.push(new Uint8Array(h.buffer),nm,da);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,dt,true);c.setUint16(14,dd,true);c.setUint32(16,crc,true);c.setUint32(20,da.length,true);c.setUint32(24,da.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+da.length}
+ const cs=cen.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'})}
+const EF_ST=['À transmettre','Transmise','Acceptée','Rejetée'];
+const efSt=d=>d.dgi&&EF_ST.includes(d.dgi.st)?d.dgi.st:'À transmettre';
+const efTag=st=>`<span class="tag ${st==='Acceptée'?'t-ok':st==='Rejetée'?'t-al':''}">${esc(st)}</span>`;
+const efList=(du,au)=>S.docs.filter(d=>T[d.type].fac&&T[d.type].s==='v'&&!draft(d)&&d.date>=du&&d.date<=au).sort((a,b)=>(num(a.seq)||1e9)-(num(b.seq)||1e9)||a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no)));
+const fname=s=>String(s||'').replace(/[\\/:*?"<>|\s]+/g,'_');
+async function efZip(du,au){const L=efList(du,au);if(!L.length)return toast('Aucune facture validée sur la période');
+ const reg=[['Type','Numéro','Date','Client','ICE client','Total HT','TVA','Total TTC','Empreinte SHA-256','Statut DGI','N° DGI'],...L.map(d=>{const t=tot(d),c=d.idt?.c||party(d)||{};return[T[d.type].n,d.no,d.date,c.name||'',c.ice||'',cn(t.ht),cn(t.tva),cn(t.ttc),d.hash||'',efSt(d),d.dgi?.ref||'']})];
+ const csv='﻿'+reg.map(r=>r.map(v=>{const s=String(v??'');return/[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
+ await saveFile(`factures-xml-${du}-au-${au}.zip`,zipStore([...L.map(d=>({name:fname(d.no)+'.xml',data:ubl(d)})),{name:'registre-factures.csv',data:csv}]));
+ const dt=today();for(const d of L)if(!d.xml)put('docs',{...d,xml:dt});if(view==='parametres')route()}
+function efChecks(){const c=S.cfg,R=[],add=(st,t,d,a='')=>R.push({st,t,d,a});
+ const miss=[!iceOk(c.ice)&&'ICE (15 chiffres)',!String(c.ifi||'').trim()&&'identifiant fiscal (IF)',!String(c.rc||'').trim()&&'RC',!String(c.pat||'').trim()&&'patente',!String(c.addr||'').trim()&&'adresse',!String(c.city||'').trim()&&'ville',!String(c.email||'').trim()&&'e-mail'].filter(Boolean);
+ add(miss.length?'al':'ok','Coordonnées de votre société',miss.length?'À compléter : '+miss.join(', ')+'.':'ICE, IF, RC, patente, adresse, ville et e-mail sont renseignés.',miss.length?'<button class="sm" data-a="pSec" data-s="coord">Compléter</button>':'');
+ const pro=S.clients.filter(x=>!isP(x)&&(x.typ||'Professionnel')!=='Particulier'&&x.name!=='Client comptoir'),noI=pro.filter(x=>!iceOk(x.ice));
+ add(noI.length?'wa':'ok','ICE de vos clients professionnels',noI.length?`${noI.length} client${noI.length>1?'s':''} professionnel${noI.length>1?'s':''} sans ICE valide (15 chiffres). Ouvrez la fiche pour le saisir, ou choisissez le type « Particulier » s’il ne s’agit pas d’une entreprise.<span class="efcl">${noI.slice(0,30).map(x=>`<button class="sm" data-a="editTier" data-k="clients" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}${noI.length>30?' …':''}</span>`:`Les ${pro.length} client${pro.length>1?'s':''} professionnel${pro.length>1?'s':''} ont un ICE valide.`);
+ const dr=S.docs.filter(draft).length;
+ add(dr?'wa':'ok','Factures validées',dr?`${dr} facture${dr>1?'s':''} encore en brouillon (numéro PROV-…) : validez-les pour leur donner un numéro définitif.`:'Aucune facture en brouillon.',dr?'<button class="sm" data-a="efDrafts">Voir</button>':'');
+ add(window.crypto&&crypto.subtle?'ok':'al','Connexion sécurisée (HTTPS)',window.crypto&&crypto.subtle?'Le logiciel est ouvert en HTTPS : la validation et l’empreinte des factures fonctionnent.':'Ouvrez le logiciel en HTTPS, sinon les factures ne peuvent pas être validées.');
+ add('ok','Factures non modifiables','Une facture validée reçoit un numéro définitif, sans trou, et une empreinte SHA-256 chaînée à la précédente. Elle ne peut plus être modifiée ni supprimée (le serveur le refuse aussi) : pour corriger, faites un avoir. Le client et vos coordonnées sont figés au jour de la validation.','<button class="sm" data-a="integ2">Vérifier l’intégrité</button>');
+ add('ok','Format XML UBL 2.1','Chaque facture, acompte et avoir validé s’exporte en XML UBL 2.1, le format annoncé par la DGI, conforme au schéma officiel OASIS. Il sera ajusté si la DGI publie des règles différentes.');
+ add('in','Signature électronique','À prévoir le moment venu : un certificat de signature électronique délivré par un prestataire agréé (loi 43-20). gescom l’utilisera dès que la DGI publiera ses spécifications.');
+ add('in','Envoi à la plateforme de la DGI','La DGI n’a pas encore publié l’interface qui permettra aux logiciels de lui envoyer les factures. En attendant, vous pouvez noter ci-dessous le statut de chaque facture. L’envoi automatique sera ajouté dès que la DGI publiera son interface.');
+ return R}
+function efPanel(){const y=today().slice(0,4),du=vstate.efdu||y+'-01-01',au=vstate.efau||today(),L=efList(du,au),R=efChecks(),ic={ok:['✓','t-ok'],wa:['!','t-wa'],al:['✗','t-al'],in:['i','t-mu']};
+ const nb=R.filter(r=>r.st==='al'||r.st==='wa').length;
+ return`<div class="card efintro"><p><b>Où en est la loi ?</b> La facture électronique devient obligatoire au Maroc par étapes (article 145-IX du Code général des impôts) : d’abord les grandes entreprises, puis les moyennes, puis les petites. Chaque facture devra être envoyée en XML à la plateforme de la DGI, qui la valide avant qu’elle parte chez le client. Au ${fd(today())}, à notre connaissance, le décret d’application et les spécifications techniques n’ont pas encore été publiés : les dates et le format exact peuvent encore changer.</p></div>
+ <h2>Votre société est-elle prête ? ${nb?`<span class="tag t-al">${nb} point${nb>1?'s':''} à revoir</span>`:'<span class="tag t-ok">Prête</span>'}</h2>
+ <div class="card"><ul class="efchk">${R.map(r=>`<li><span class="efi ${ic[r.st][1]}">${ic[r.st][0]}</span><div><b>${esc(r.t)}</b><p>${r.d}</p>${r.a?`<div>${r.a}</div>`:''}</div></li>`).join('')}</ul><div id="integ"></div></div>
+ ${cfgForm('cfgE',`<h3 style="margin-top:0">Options</h3><div class="laycb">${cbx('e_ice','Exiger l’ICE du client professionnel pour valider une facture',0)}</div><p class="note">Les clients de type « Particulier » (fiche client, onglet principal) ne sont pas concernés.</p>`)}
+ <h2>Factures de la période</h2><form id="efp" class="card"><div class="grid"><label>Du<input type="date" name="du" value="${du}"></label><label>Au<input type="date" name="au" value="${au}"></label></div><div class="bar"><button type="button" data-a="efPer">Afficher</button><span class="sp"></span><button type="button" class="pri" data-a="efZip">${svg('code')} Télécharger les XML (ZIP)</button></div>
+ <p class="note">Le ZIP contient un fichier XML UBL par facture, acompte ou avoir validé, et un registre (CSV) avec les montants et les empreintes. Cliquez sur une ligne pour noter son statut à la DGI.</p></form>
+ ${tbl([['Pièce'],['N°'],['Date'],['Client'],['TTC','n'],['XML'],['Statut DGI'],['N° DGI']],L.map(d=>{const c=d.idt?.c||party(d)||{};return`<tr class="click" data-a="efDgi" data-id="${esc(d.id)}"><td>${esc(T[d.type].n)}</td><td><b>${esc(d.no)}</b></td><td>${fd(d.date)}</td><td>${esc(c.name||'—')}${(c.typ||'Professionnel')!=='Particulier'&&!iceOk(c.ice)&&c.name!=='Client comptoir'?' <span class="tag t-al">sans ICE</span>':''}</td><td class="n">${esc(m(tot(d).ttc))}</td><td>${d.xml?fd(d.xml):'—'}</td><td>${efTag(efSt(d))}</td><td>${esc(d.dgi?.ref||'')}</td></tr>`}))}`}
+PPAN.efact=efPanel;
+function efDgiDlg(id){const d=S.docs.find(x=>x.id===id);if(!d)return;const g=d.dgi||{};
+ const o=openDlg(`<h2>${esc(T[d.type].n)} ${esc(d.no)}</h2><p class="sub">Statut de cette pièce auprès de la plateforme de facturation électronique de la DGI.</p><form id="efdf">${fields({st:efSt(d),ref:g.ref||'',dt:g.dt||today()},[['st','Statut','sel',EF_ST],['ref','Numéro attribué par la DGI'],['dt','Date','date']])}<div class="bar"><button type="button" data-a="efXml1" data-id="${esc(d.id)}">${svg('code')} XML</button><button type="button" data-a="efOpen" data-id="${esc(d.id)}">Ouvrir la pièce</button><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="pri">Enregistrer</button></div></form>`,'sm');
+ o.querySelector('#efdf').onsubmit=e=>{e.preventDefault();const f=formObj(e.target);const x=S.docs.find(y=>y.id===id);put('docs',{...x,dgi:f.st==='À transmettre'&&!f.ref.trim()?null:{st:f.st,ref:f.ref.trim(),dt:f.dt}});closeDlg();toast('Statut enregistré');route()}}
+const A5={
+ efPer:()=>{const f=formObj($('#efp'));vstate.efdu=f.du;vstate.efau=f.au;route()},
+ efZip:()=>{const f=formObj($('#efp'));vstate.efdu=f.du;vstate.efau=f.au;efZip(f.du,f.au)},
+ efDgi:d=>efDgiDlg(d.id),
+ efXml1:d=>{const x=S.docs.find(y=>y.id===d.id);if(!x)return;saveFile(fname(x.no)+'.xml',ubl(x));if(!x.xml)put('docs',{...x,xml:today()})},
+ efOpen:d=>{closeDlg();openDoc(d.id)},
+ efDrafts:()=>{vstate.vt='FA';location.hash='#ventes'},
+ integ2:()=>A.integ()
+};
+
+Object.assign(A,A2,A3,A4,A5);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset,b,e)}});
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(!k)return;vstate[k]=e.target.value;route()});
 document.addEventListener('submit',e=>{if(e.target.id!=='cfgf'&&e.target.id!=='cfg2')return;e.preventDefault();const d=formObj(e.target);if(e.target.id==='cfg2'){d.tport=num(d.tport);d.ecart=num(d.ecart);put('cfg',{...S.cfg,...d});toast('Paramètres enregistrés');route();return}d.tva=num(d.tva);d.delai=num(d.delai);d.cash0=num(d.cash0);d.curr=(d.curr||'MAD').trim().toUpperCase();put('cfg',{...S.cfg,...d});toast('Paramètres enregistrés');route()});
